@@ -163,7 +163,13 @@ function Projekt({ p, investitori, invMap, otvoriInv, natrag }) {
 function Faze({ p, set }) {
   const [novi, setNovi] = useState({});
   const zadaci = p.zadaci || [];
-  return p.faze.map((f, fi) => {
+  const ukloni = (f) => {
+    const izdano = f.obroci.filter((o) => o.status !== 'nije').length;
+    const upoz = izdano ? '\n\nPažnja: ova faza ima ' + izdano + ' fakturiranih obroka i oni će nestati iz zbroja naplate.' : '';
+    if (!confirm('Ukloniti fazu ' + f.oznaka + ' · ' + f.naziv + ' (' + eur(f.iznos) + ') iz projekta?' + upoz)) return;
+    set((k) => { k.faze = k.faze.filter((x) => x.id !== f.id); k.zadaci = (k.zadaci || []).filter((t) => t.faza !== f.id); });
+  };
+  return <>{p.faze.map((f, fi) => {
     const z = zadaci.filter((t) => t.faza === f.id);
     const pct = z.length ? Math.round((z.filter((t) => t.gotovo).length / z.length) * 100) : f.status === 3 ? 100 : 0;
     return (
@@ -172,6 +178,7 @@ function Faze({ p, set }) {
           <b>{f.oznaka} · {f.naziv}</b><span className="muted small">Pravilnik {f.pravilnik}</span><span className="sp" />
           <select value={f.status} onChange={(e) => set((k) => (k.faze[fi].status = +e.target.value))} className={'st' + f.status}>{STATUS_IZRADE.map((l, i) => <option key={i} value={i}>{l}</option>)}</select>
           <label className="small">Rok <input type="date" value={f.rok || ''} onChange={(e) => set((k) => (k.faze[fi].rok = e.target.value))} /></label>
+          <button className="x" title="Ukloni fazu iz projekta" onClick={() => ukloni(f)}>Ukloni</button>
         </div>
         <div className="row small muted"><div className="bar"><i style={{ width: pct + '%' }} /></div>{pct} % dovršeno</div>
         <ul className="tasks">{z.map((t) => (
@@ -182,8 +189,37 @@ function Faze({ p, set }) {
         </form>
       </div>
     );
-  });
+  })}
+  <NovaFaza p={p} set={set} />
+  </>;
 }
+
+function NovaFaza({ p, set }) {
+  const [d, setD] = useState({ oznaka: '', naziv: '', iznos: '' });
+  const [otvoreno, setOtvoreno] = useState(false);
+  if (!otvoreno) return <button onClick={() => setOtvoreno(true)}>+ Dodaj fazu</button>;
+  const odaberi = (o) => setD({ ...d, oznaka: o, naziv: FAZE[o] ? FAZE[o][0] : d.naziv });
+  const dodaj = () => {
+    const iznos = +d.iznos;
+    if (!d.oznaka || !d.naziv || !(iznos > 0)) return alert('Upišite oznaku, naziv i iznos faze.');
+    const f = { id: p.id + 'f' + uid(), oznaka: d.oznaka, naziv: d.naziv, pravilnik: FAZE[d.oznaka] ? FAZE[d.oznaka][1] : '', iznos, status: 0, rok: '', suradnici: [], obroci: obrociIzDinamike(d.oznaka, iznos) };
+    set((k) => { k.faze.push(f); k.faze.sort((a, b) => a.oznaka.localeCompare(b.oznaka, 'hr')); });
+    setD({ oznaka: '', naziv: '', iznos: '' }); setOtvoreno(false);
+  };
+  return (
+    <div className="card form">
+      <b>Nova faza</b>
+      <label><span>Oznaka</span><select value={FAZE[d.oznaka] ? d.oznaka : d.oznaka ? 'X' : ''} onChange={(e) => odaberi(e.target.value === 'X' ? 'F' : e.target.value)}><option value="">—</option>{Object.keys(FAZE).map((o) => <option key={o} value={o}>{o} · {FAZE[o][0]}</option>)}<option value="X">Druga faza (upišite oznaku)</option></select></label>
+      {d.oznaka && !FAZE[d.oznaka] && <label><span>Oznaka (npr. F, SN)</span><input value={d.oznaka} onChange={(e) => setD({ ...d, oznaka: e.target.value })} /></label>}
+      <label><span>Naziv</span><input value={d.naziv} onChange={(e) => setD({ ...d, naziv: e.target.value })} /></label>
+      <label><span>Iznos (€)</span><input type="number" step="0.01" value={d.iznos} onChange={(e) => setD({ ...d, iznos: e.target.value })} /></label>
+      <p className="muted small">Obroci se stvaraju prema uobičajenoj dinamici (A 75/25, B 50/30/20, C 60/40, D i E 60/40, ostalo 50/50). Mijenjate ih u kartici Naplata.</p>
+      <div className="row"><button className="primary" onClick={dodaj}>Dodaj fazu</button><button onClick={() => setOtvoreno(false)}>Odustani</button></div>
+    </div>
+  );
+}
+
+const zbrojiFazu = (f) => { f.iznos = Math.round(f.obroci.reduce((a, o) => a + (+o.iznos || 0), 0) * 100) / 100; };
 
 function Naplata({ p, s, set }) {
   const racuni = p.faze.flatMap((f) => f.obroci.filter((o) => o.racun).map((o) => ({ f, o })));
@@ -205,9 +241,11 @@ function Naplata({ p, s, set }) {
       <table><thead><tr><th>Faza</th><th>Obrok</th><th className="r">Iznos</th><th>Broj računa</th><th>Status</th></tr></thead>
         <tbody>{p.faze.map((f, fi) => f.obroci.map((o, oi) => (
           <tr key={o.id}><td>{oi === 0 ? <b>{f.oznaka}</b> : ''}</td><td>{o.opis}</td>
-            <td className="r"><input className="num" type="number" step="0.01" defaultValue={o.iznos} onBlur={(e) => +e.target.value !== o.iznos && set((k) => (k.faze[fi].obroci[oi].iznos = +e.target.value))} /></td>
+            <td className="r"><input className="num" type="number" step="0.01" defaultValue={o.iznos} onBlur={(e) => +e.target.value !== o.iznos && set((k) => { k.faze[fi].obroci[oi].iznos = +e.target.value; zbrojiFazu(k.faze[fi]); })} /></td>
             <td><input defaultValue={o.racun} placeholder="—" onBlur={(e) => e.target.value !== o.racun && set((k) => (k.faze[fi].obroci[oi].racun = e.target.value))} /></td>
-            <td><button className={'pill ' + o.status} onClick={() => set((k) => (k.faze[fi].obroci[oi].status = SLJEDECI[o.status]))}>{STATUS_RATE[o.status]}</button></td></tr>)))}</tbody></table>
+            <td><button className={'pill ' + o.status} onClick={() => set((k) => (k.faze[fi].obroci[oi].status = SLJEDECI[o.status]))}>{STATUS_RATE[o.status]}</button>
+              <button className="x" title="Obriši obrok" onClick={() => confirm('Obrisati obrok „' + o.opis + '” (' + eur(o.iznos) + ')?') && set((k) => { k.faze[fi].obroci.splice(oi, 1); zbrojiFazu(k.faze[fi]); })}>×</button></td></tr>)).concat(
+          <tr key={f.id + 'add'}><td /><td colSpan={4}><button className="link-btn small" onClick={() => { const opis = prompt('Opis obroka (npr. 3. obrok · Po ishođenju GD):'); if (!opis) return; const iz = +String(prompt('Iznos (€):') || '').replace(',', '.'); if (!(iz > 0)) return; set((k) => { k.faze[fi].obroci.push({ id: uid(), opis, iznos: iz, status: 'nije', racun: '' }); zbrojiFazu(k.faze[fi]); }); }}>+ obrok u fazi {f.oznaka}</button></td></tr>))}</tbody></table>
       <h3>Raspodjela: nama / suradnicima</h3>
       <table><thead><tr><th>Faza</th><th className="r">Iznos faze</th><th>Suradnici</th><th className="r">Suradnicima</th><th className="r">Nama</th><th className="r">Fakturirano</th></tr></thead>
         <tbody>{p.faze.map((f, fi) => (
