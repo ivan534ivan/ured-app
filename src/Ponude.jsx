@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { spremi, obrisi } from './firebase.js';
 import { uid, FAZE } from './calc.js';
+import { preuzmiPdf } from './pdf.js';
 
 // ---------- podaci ureda (zaglavlje i podnožje ponude) ----------
 const TEL = ['marko@aksilap534.hr', '+385 95 822 7150', 'ivan@aksilap534.hr', '+385 95 814 7475'];
@@ -107,6 +108,7 @@ export function Ponuda({ po, investitori, suradnici, potpisi, natrag, otvoriProj
   const [d, setD] = useState(po);
   const [ok, setOk] = useState('');
   const [prikaz, setPrikaz] = useState('obrazac');
+  const [pdfRadi, setPdfRadi] = useState(false);
   useEffect(() => setD(po), [po.id]);
   const ch = (k, v) => { setD((x) => ({ ...x, [k]: v })); setOk(''); };
   const spremiP = (x = d) => spremi('ponude', x.id, bez(x)).then(() => setOk('Spremljeno.'));
@@ -153,7 +155,17 @@ export function Ponuda({ po, investitori, suradnici, potpisi, natrag, otvoriProj
         </div>
         <span className="seg" title="Ured koji izdaje ponudu">{Object.keys(URED_PODACI).map((u) => <button key={u} className={d.ured === u ? 'on' : ''} onClick={() => ch('ured', u)}>{u}</button>)}</span>
         <button className="primary" onClick={() => { document.activeElement?.blur(); setTimeout(() => setD((x) => { spremiP(x); return x; }), 50); }}>Spremi</button>
-        <button onClick={() => { document.activeElement?.blur(); setTimeout(() => { setD((x) => { spremiP(x); return x; }); setPrikaz('tekst'); setTimeout(() => { const t = document.title; document.title = 'Ponuda ' + d.broj.replace('/', '_') + ' - ' + (d.narucitelj || ''); window.print(); document.title = t; }, 400); }, 50); }}>Ispis / PDF</button>
+        <button disabled={pdfRadi} onClick={() => {
+          document.activeElement?.blur();
+          setPrikaz('tekst');
+          setPdfRadi(true);
+          setTimeout(() => {
+            setD((x) => { spremiP(x); return x; });
+            const el = document.querySelector('.dokument .ispis-sadrzaj');
+            preuzmiPdf({ html: el ? el.innerHTML : '', ured: d.ured, uredPodaci: URED_PODACI[d.ured], kontakti: TEL, potpisi, naslov: 'Ponuda ' + d.broj }, 'Ponuda ' + d.broj.replace('/', '_') + ' - ' + (d.narucitelj || 'naručitelj') + '.pdf')
+              .catch((e) => alert('PDF nije napravljen: ' + e.message)).finally(() => setPdfRadi(false));
+          }, 300);
+        }}>{pdfRadi ? 'Izrađujem PDF…' : 'Preuzmi PDF'}</button>
         <span className="muted">{ok}</span>
       </div>
       {prikaz === 'tekst' ? <UredivTekst d={d} potpisi={potpisi} setD={(f) => { setD(f); setOk(''); }} /> : (
@@ -252,12 +264,10 @@ export function UredivTekst({ d, setD, potpisi }) {
   const pecat = potpisi?.[d.ured === 'Aksilap534' ? 'pecatAksilap' : 'pecatBokalab'];
   return (
     <>
-      <div className="card noprint small">Kliknite u bilo koji dio teksta i dopišite ili promijenite što želite. Ručno uređeni dijelovi označeni su crtom lijevo i imaju gumb <b>↺ automatski</b>. Tablice s cijenama uvijek se računaju iz obrasca. Pri ispisu u prozoru preglednika isključite „Zaglavlja i podnožja” (Headers and footers), da se ne ispisuje adresa stranice.</div>
+      <div className="card noprint small">Kliknite u bilo koji dio teksta i dopišite ili promijenite što želite. Ručno uređeni dijelovi označeni su crtom lijevo i imaju gumb <b>↺ automatski</b>. Tablice s cijenama uvijek se računaju iz obrasca. Gumb <b>Preuzmi PDF</b> izravno sprema gotov PDF (A4, zaglavlje i podnožje na svakoj stranici).</div>
       <div className="dokument">
-        <div className="print-head">{zaglavlje}</div>
-        <div className="print-foot">{podnozje}</div>
-        <table className="print-wrap"><thead><tr><td><div className="head-space" /></td></tr></thead><tfoot><tr><td><div className="foot-space" /></td></tr></tfoot><tbody><tr><td>
-          <div className="screen-only">{zaglavlje}</div>
+        <div className="screen-only">{zaglavlje}</div>
+        <div className="ispis-sadrzaj">
           <h2 className="doc-title">Ponuda br. {d.broj} od {datumTekst(d.datum)}</h2>
           {B('uvod', <>
             <p>naručitelj: {d.narucitelj}<br />adresa: {d.adresa}{d.mob && <><br />mob: {d.mob}</>}{d.mail && <><br />mail: {d.mail}</>}</p>
@@ -266,7 +276,7 @@ export function UredivTekst({ d, setD, potpisi }) {
           {B('I', <><h3>I. Projektni ured, ovlaštenja i potvrde o stručnim ispitima</h3><p>{u.ovlastenje}</p></>)}
           {B('II', <>
             <h3>II. Predmet ponude</h3><p>Ponuda uključuje:</p>
-            {faze.map((o) => <div key={o} className="doc-faza"><b>{o}.</b> {OPIS[o].map((l, i) => <div key={i} className={i ? 'ind' : 'inl'}>{l}</div>)}</div>)}
+            {faze.map((o) => <div key={o} className="doc-faza"><p><b>{o}.</b> {OPIS[o][0]}</p>{OPIS[o].slice(1).map((l, i) => <p key={i} className="ind">{l}</p>)}</div>)}
             <p>Ovom ponudom nisu obuhvaćene slijedeće usluge:</p>
             <ul>{NIJE_OBUHVACENO.map((l) => <li key={l}>{l}</li>)}</ul>
             <p>Napomena: usluge koje nisu obuhvaćene Ponudom mogu se ugovoriti naknadno ako se za njih ukaže potreba.</p>
@@ -306,8 +316,10 @@ export function UredivTekst({ d, setD, potpisi }) {
             <div className="potpis">{potpisi?.marko && <img src={potpisi.marko} alt="" />}<div>Marko Paliska, mag.ing.arh.</div></div>
           </div>
           {!potpisi && <p className="noprint muted small">Potpisi i pečati još nisu dodani. Dodajte ih u kartici Postavke.</p>}
-          <div className="screen-only">{podnozje}</div>
-        </td></tr></tbody></table>
+        </div>
+        <div className="screen-only">{podnozje}</div>
+        <div hidden className="ispis-zaglavlje">{zaglavlje}</div>
+        <div hidden className="ispis-podnozje">{podnozje}</div>
       </div>
     </>
   );

@@ -42,7 +42,7 @@ select.nije-odabran { color: #8A5A00; background: #FFF8E8; } select.dodaj { marg
 .dokument h3 { font-size: 14px; margin: 18px 0 6px; } .doc-title { font-size: 16px; margin: 18px 0 12px; }
 .doc-head { display: flex; justify-content: space-between; align-items: flex-start; font-size: 11px; padding-bottom: 8px; border-bottom: 1px solid #bbb; margin-bottom: 8px; }
 .logo { font-size: 26px; line-height: 1.1; letter-spacing: -0.5px; margin-bottom: 4px; } .logo .l1 { font-weight: 300; } .logo .l2 { font-weight: 700; }
-.doc-faza { margin: 6px 0 6px 18px; } .doc-faza .inl { display: inline; } .doc-faza .ind { margin-left: 18px; }
+.doc-faza { margin: 6px 0 6px 18px; } .doc-faza p { margin: 0 0 2px; } .doc-faza .ind { margin-left: 18px; }
 .doc-tab { border: none; border-radius: 0; margin: 6px 0 10px; } .doc-tab th, .doc-tab td { padding: 3px 6px; border-bottom: 1px solid #ddd; background: none; font-size: 12px; color: #000; } .doc-tab tr.tot td { font-weight: 700; background: none; }
 .doc-footer { font-size: 8.5px; color: #444; border-top: 1px solid #bbb; padding-top: 4px; margin-top: 18px; }
 .doc-potpis { display: flex; justify-content: space-between; align-items: flex-end; margin: 24px 0 10px; } .potpis { text-align: center; min-width: 200px; } .potpis img { height: 70px; display: block; margin: 0 auto -10px; } .pecat img { height: 90px; }
