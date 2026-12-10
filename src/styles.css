@@ -52,3 +52,4 @@ ul.dash { list-style: '- '; }
   body { background: #fff; } .noprint, header { display: none !important; } main { padding: 0; max-width: none; }
   .dokument { border: none; padding: 0; margin: 0; max-width: none; } .pb { page-break-before: always; } .dokument table, .dokument li { page-break-inside: avoid; }
 }
+.seg { display: inline-flex; border: 1px solid #D6D3CB; border-radius: 6px; overflow: hidden; } .seg button { border: none; border-radius: 0; } .seg button.on { background: #2F5D50; color: #fff; }
