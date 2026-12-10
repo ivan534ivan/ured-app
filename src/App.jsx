@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { prijava, odjava, naPromjenuKorisnika, prati, spremi, obrisi } from './firebase.js';
+import { prijava, odjava, naPromjenuKorisnika, prati, pratiDokument, spremi, obrisi } from './firebase.js';
+import { Postavke } from './Postavke.jsx';
 import { DOZVOLJENI, UREDI } from './config.js';
 import { eur, zbroj, surFaze, fakturiranoFaze, uid, STATUS_IZRADE, STATUS_RATE, SLJEDECI, FAZE, obrociIzDinamike } from './calc.js';
 import seedSuradnici from './suradnici.json';
@@ -37,6 +38,7 @@ function Ured({ user }) {
   const [investitori, setInvestitori] = useState([]);
   const [suradnici, setSuradnici] = useState(null);
   const [ponude, setPonude] = useState(null);
+  const [potpisi, setPotpisi] = useState(null);
   const [greska, setGreska] = useState('');
   const [ekran, setEkran] = useState({ s: 'pregled' });
 
@@ -46,11 +48,12 @@ function Ured({ user }) {
     const b = prati('investitori', (l) => setInvestitori(l.sort((x, y) => x.ime.localeCompare(y.ime, 'hr'))), e);
     const c = prati('suradnici', (l) => setSuradnici(l.sort((x, y) => x.struka.localeCompare(y.struka, 'hr') || x.naziv.localeCompare(y.naziv, 'hr'))), e);
     const d = prati('ponude', (l) => setPonude(l.sort((x, y) => (y.broj.split('/')[1] - x.broj.split('/')[1]) || parseInt(y.broj) - parseInt(x.broj))), e);
-    return () => { a(); b(); c(); d(); };
+    const f = pratiDokument('postavke', 'potpisi', setPotpisi, () => {});
+    return () => { a(); b(); c(); d(); f(); };
   }, []);
 
   const invMap = useMemo(() => Object.fromEntries(investitori.map((i) => [i.id, i])), [investitori]);
-  const nav = [['pregled', 'Pregled'], ['projekti', 'Projekti'], ['investitori', 'Investitori'], ['suradnici', 'Suradnici'], ['ponude', 'Ponude']];
+  const nav = [['pregled', 'Pregled'], ['projekti', 'Projekti'], ['investitori', 'Investitori'], ['suradnici', 'Suradnici'], ['ponude', 'Ponude'], ['postavke', 'Postavke']];
   const izvoz = () => {
     const blob = new Blob([JSON.stringify({ datum: new Date().toISOString(), projekti, investitori, suradnici, ponude }, null, 1)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'ured-kopija-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
@@ -76,8 +79,9 @@ function Ured({ user }) {
   } else if (ekran.s === 'ponude') sadrzaj = <Ponude ponude={ponude} otvori={(id) => setEkran({ s: 'ponuda', id })} />;
   else if (ekran.s === 'ponuda') {
     const po = (ponude || []).find((y) => y.id === ekran.id);
-    sadrzaj = po ? <Ponuda key={po.id} po={po} investitori={investitori} suradnici={suradnici || []} natrag={() => setEkran({ s: 'ponude' })} otvoriProjekt={(id) => setEkran({ s: 'projekt', id })} /> : <p>Učitavanje…</p>;
-  } else if (ekran.s === 'novi') sadrzaj = <NoviProjekt investitori={investitori} gotovo={(id) => setEkran({ s: 'projekt', id })} />;
+    sadrzaj = po ? <Ponuda key={po.id} po={po} investitori={investitori} suradnici={suradnici || []} potpisi={potpisi} natrag={() => setEkran({ s: 'ponude' })} otvoriProjekt={(id) => setEkran({ s: 'projekt', id })} /> : <p>Učitavanje…</p>;
+  } else if (ekran.s === 'postavke') sadrzaj = <Postavke potpisi={potpisi} />;
+  else if (ekran.s === 'novi') sadrzaj = <NoviProjekt investitori={investitori} gotovo={(id) => setEkran({ s: 'projekt', id })} />;
 
   return (
     <div className="app">

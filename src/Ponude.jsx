@@ -76,7 +76,7 @@ export const ukupnoPonude = (po) => (po.faze || []).reduce((a, o) => a + zbrojFa
 function novaPonuda(ponude, ured) {
   const god = new Date().getFullYear();
   const brojevi = ponude.map((p) => parseInt(p.broj)).filter((n) => n > 0);
-  const n = Math.max(266, ...brojevi) + 1;
+  const n = Math.max(269, ...brojevi) + 1;
   const faze = ['A', 'B', 'C', 'D', 'E'];
   return {
     broj: n + '/' + god, datum: danas(), ured, status: 'nacrt', investitorId: '',
@@ -103,7 +103,7 @@ export function Ponude({ ponude, otvori }) {
 }
 
 // ---------- uređivanje jedne ponude ----------
-export function Ponuda({ po, investitori, suradnici, natrag, otvoriProjekt }) {
+export function Ponuda({ po, investitori, suradnici, potpisi, natrag, otvoriProjekt }) {
   const [d, setD] = useState(po);
   const [ok, setOk] = useState('');
   const [prikaz, setPrikaz] = useState('obrazac');
@@ -153,10 +153,10 @@ export function Ponuda({ po, investitori, suradnici, natrag, otvoriProjekt }) {
         </div>
         <span className="seg" title="Ured koji izdaje ponudu">{Object.keys(URED_PODACI).map((u) => <button key={u} className={d.ured === u ? 'on' : ''} onClick={() => ch('ured', u)}>{u}</button>)}</span>
         <button className="primary" onClick={() => { document.activeElement?.blur(); setTimeout(() => setD((x) => { spremiP(x); return x; }), 50); }}>Spremi</button>
-        <button onClick={() => { document.activeElement?.blur(); setTimeout(() => { setD((x) => { spremiP(x); return x; }); setPrikaz('tekst'); setTimeout(() => window.print(), 300); }, 50); }}>Ispis / PDF</button>
+        <button onClick={() => { document.activeElement?.blur(); setTimeout(() => { setD((x) => { spremiP(x); return x; }); setPrikaz('tekst'); setTimeout(() => { const t = document.title; document.title = 'Ponuda ' + d.broj.replace('/', '_') + ' - ' + (d.narucitelj || ''); window.print(); document.title = t; }, 400); }, 50); }}>Ispis / PDF</button>
         <span className="muted">{ok}</span>
       </div>
-      {prikaz === 'tekst' ? <UredivTekst d={d} setD={(f) => { setD(f); setOk(''); }} /> : (
+      {prikaz === 'tekst' ? <UredivTekst d={d} potpisi={potpisi} setD={(f) => { setD(f); setOk(''); }} /> : (
         <div className="noprint">
           <h1>Ponuda {d.broj} <span className={'pill p-' + d.status}>{STATUS_PONUDE[d.status]}</span></h1>
           <div className="card form">
@@ -213,81 +213,102 @@ export function Ponuda({ po, investitori, suradnici, natrag, otvoriProjekt }) {
   );
 }
 
-// ---------- tekst koji se može ručno urediti prije ispisa ----------
-function UredivTekst({ d, setD }) {
+// ---------- dokument ponude: tekstualni blokovi se mogu ručno urediti, računica ostaje iz obrasca ----------
+const html = (el) => renderToStaticMarkup(el);
+
+function Blok({ id, d, setD, def }) {
   const ref = useRef(null);
-  const html = d.tekstHtml || renderToStaticMarkup(<TekstPonude d={d} />);
-  const spremiTekst = () => { const h = ref.current.innerHTML; if (h !== html) setD((x) => ({ ...x, tekstHtml: h })); };
+  const auto = html(def);
+  const rucno = d.tekstovi?.[id];
+  const sadrzaj = rucno ?? auto;
+  const spremiB = () => { const h = ref.current.innerHTML; if (h !== sadrzaj) setD((x) => ({ ...x, tekstovi: { ...(x.tekstovi || {}), [id]: h } })); };
   return (
-    <>
-      <div className="card noprint small">
-        {d.tekstHtml
-          ? <div className="row"><span>Tekst je ručno uređen. Promjene u obrascu (cijene, faze, podaci) više se ne prenose u njega.</span><span className="sp" /><button onClick={() => confirm('Odbaciti ručne izmjene i ponovno složiti tekst iz obrasca?') && setD((x) => ({ ...x, tekstHtml: '' }))}>Vrati automatski tekst</button></div>
-          : <span>Kliknite bilo gdje u tekstu i dopišite ili promijenite što želite, zatim kliknite <b>Spremi</b> ili <b>Ispis / PDF</b>. Savjet: najprije dovršite obrazac, pa tek onda ručno uređujte tekst.</span>}
-      </div>
-      <div ref={ref} className="dokument uredivo" contentEditable suppressContentEditableWarning onBlur={spremiTekst} dangerouslySetInnerHTML={{ __html: html }} />
-    </>
+    <div className={'blok' + (rucno != null ? ' rucno' : '')}>
+      {rucno != null && <button className="vrati noprint" title="Vrati automatski tekst ovog dijela" onClick={() => setD((x) => { const t = { ...(x.tekstovi || {}) }; delete t[id]; return { ...x, tekstovi: t }; })}>↺ automatski</button>}
+      <div key={rucno != null ? 'r' : auto} ref={ref} className="uredivo" contentEditable suppressContentEditableWarning onBlur={spremiB} dangerouslySetInnerHTML={{ __html: sadrzaj }} />
+    </div>
   );
 }
 
-// ---------- tekst ponude za ispis ----------
-export function TekstPonude({ d }) {
+function Logo({ ured }) {
+  return ured === 'Aksilap534'
+    ? <div className="logo"><span className="l1">aksilap</span><span className="l2">534</span> <span className="l1">d.o.o.</span></div>
+    : <div className="logo"><span className="l1">studio</span><span className="l2">bokalab</span> <span className="l1">j.d.o.o.</span></div>;
+}
+
+export function UredivTekst({ d, setD, potpisi }) {
   const u = URED_PODACI[d.ured];
   const faze = d.faze;
   const uk = ukupnoPonude(d);
-  const kratko = nabroji(faze.map((o) => KRATKO[o]));
   const pov = +d.povrsina || 0;
-  const Footer = () => <div className="doc-footer">{u.footer.map((l, i) => <div key={i}>{l}</div>)}</div>;
-  return (
-    <div>
-      <div className="doc-head">
-        <div><b>{u.naziv}</b>{u.adresa.map((l) => <div key={l}>{l}</div>)}</div>
-        <div className="r">{TEL.map((l) => <div key={l}>{l}</div>)}</div>
-      </div>
-      <h2 className="doc-title">Ponuda br. {d.broj} od {datumTekst(d.datum)}</h2>
-      <p>naručitelj: {d.narucitelj}<br />adresa: {d.adresa}{d.mob && <><br />mob: {d.mob}</>}{d.mail && <><br />mail: {d.mail}</>}</p>
-      <p>za izradu projektne dokumentacije za manje zahtjevnu građevinu ({kratko}) {d.gradjevina} {d.cestice.match(/,| i /) ? 'na obuhvatu kojeg čine čestice (ili dijelovi čestica) oznaka' : 'na čestici oznake'} k.č. {d.cestice}, k.o. {d.ko}{d.lokacija ? ', ' + d.lokacija : ''}, u svrhu ishođenja akta za gradnju i stvaranja uvjeta za gradnju. Pretpostavljena površina građevina iznosi {d.povrsina} m2.</p>
-      <h3>I. Projektni ured, ovlaštenja i potvrde o stručnim ispitima</h3>
-      <p>{u.ovlastenje}</p>
-      <h3>II. Predmet ponude</h3>
-      <p>Ponuda uključuje:</p>
-      {faze.map((o) => <div key={o} className="doc-faza"><b>{o}.</b> {OPIS[o].map((l, i) => <div key={i} className={i ? 'ind' : 'inl'}>{l}</div>)}</div>)}
-      <p>Ovom ponudom nisu obuhvaćene slijedeće usluge:</p>
-      <ul>{NIJE_OBUHVACENO.map((l) => <li key={l}>{l}</li>)}</ul>
-      <p>Napomena: usluge koje nisu obuhvaćene Ponudom mogu se ugovoriti naknadno ako se za njih ukaže potreba.</p>
-      <Footer />
-      <h3 className="pb">III. Cijena ponude</h3>
-      <p>Cijena izrade svih gore navedenih usluga iznosi:</p>
-      <p><b>Sažeti izračun po fazama izrade projektne dokumentacije:</b></p>
-      <table className="doc-tab"><thead><tr><th>faza</th><th /><th className="r">€/m2</th><th className="r">ukupno</th></tr></thead>
-        <tbody>{faze.map((o) => <tr key={o}><td>{o}</td><td>{NAZIV_SAZETAK[o]}</td><td className="r">{pov ? iznos(zbrojFaze(d, o) / pov) : ''}</td><td className="r">{iznos(zbrojFaze(d, o))}</td></tr>)}
-          <tr className="tot"><td colSpan={3}>sveukupno ({faze.join('+')}) bez PDV-a</td><td className="r">{iznos(uk)}</td></tr>
-          {u.pdv ? <><tr><td colSpan={3}>PDV 25 %</td><td className="r">{iznos(uk * 0.25)}</td></tr><tr className="tot"><td colSpan={3}>sveukupno s PDV-om</td><td className="r">{iznos(uk * 1.25)}</td></tr></> : <tr><td colSpan={4} className="small">nije u sustavu PDV-a</td></tr>}
-        </tbody></table>
-      {faze.includes('D') && <p className="small">*Napomena: Izvedbeni projekt nije obvezan, ali je poželjan za investitora jer olakšava budući razvoj gradilišta i komunikaciju između sudionika. Također, količina mapa projekata izvedbenog projekta može se naknadno ugovoriti, njen se broj, kao i sadržaj unutar zasebnih mapa, može smanjiti ili povećati.</p>}
-      <p><b>Raščlanjeni izračun po fazama izrade projektne dokumentacije:</b><br />Brutto cca površina građevine (m2), cca. {d.povrsina} m2</p>
-      <table className="doc-tab"><thead><tr><th /><th>vrsta projekta</th><th className="r">ukupno</th></tr></thead>
-        <tbody>{faze.map((o) => d.stavke.filter((s) => s.faza === o).map((s, i) => <tr key={s.id}><td>{i === 0 ? o : ''}</td><td>{s.opis}</td><td className="r">{iznos(s.iznos)}</td></tr>))}
-          <tr className="tot"><td colSpan={2}>ukupno ({faze.join('+')}) bez PDV-a</td><td className="r">{iznos(uk)}</td></tr></tbody></table>
-      <p>{u.izdaje}</p>
-      <p>Pri izradi računa za idejni i glavni projekt, referentni parametar izračuna jest površina po m2 svih projektiranih građevina na čestici iz idejnog rješenja (zatvoreni i otvoreni dijelovi glavne građevine i ostalih pomoćnih građevina poput garaže i sl.) na način da se dijelovi građevine obračunavaju sljedećim koeficijentima:</p>
-      <ul className="dash"><li>Zatvoreni prostori: koef. 1,00</li><li>Natkriveni prostori (loggia, terasa): koef. 0,50</li><li>Nenatkriveni prostori (balkoni, terase): koef. 0,25</li><li>Nadstrešnica, prolaz: koef. 0,25</li><li>Vanjski bazen: koef. 1,00</li><li>Otvorene površine u terenu se ne obračunavaju (staze i sl.)</li></ul>
-      <p>NAPOMENA:<br />Cijena izrade projekta do 200 m2 brutto površine oblikuje se po paušalnom iznosu, dok se cijena izrade projekta iznad 200 m2 oblikuje izračunom €/m2 površine svih građevina na čestici (u slučaju površinskog povećanja građevine većeg od 15% iznad spomenutih 200 m2, korigirat će se cijena glavnog projekta prema izračunu €/m2).</p>
-      {d.napomena && <p>{d.napomena}</p>}
-      <Footer />
-      <h3 className="pb">IV. Predmet isporuke</h3>
-      <ul>{faze.flatMap((o) => ISPORUKA[o]).map((l) => <li key={l}>{l}</li>)}</ul>
-      <p>Obveza projektanta je ispuniti potrebne obrasce te zatražiti od investitora sve potrebne dokumente koje postaju sastavni dio projektne dokumentacije, dok je obveza investitora prikupljanje dokumentacije i plaćanje svih pristojbi (biljezi, naknade) te troškova vezanih uz dobivanje dozvole.</p>
-      <p>Prema Zakonu, projektant podnosi zahtjev za ishođenje posebnih uvjeta i uvjeta priključenja putem sustava e-dozvole, a investitor na isti način podnosi zahtjev za ishođenje građevinske dozvole te naknadnu prijavu građenja. Podnošenje zahtjeva u sustav e-dozvole za lokacijsku i građevinsku dozvolu može u ime investitora podnijeti i projektant (uz ovjerenu punomoć), uz naknadu prema tabličnom prikazu ove ponude.</p>
-      <h3>V. Rok izrade</h3>
-      <ul>{faze.flatMap((o) => ROK[o]).map((l) => <li key={l}>{l}</li>)}</ul>
-      <h3>VI. Način/dinamika plaćanja</h3>
-      <ul>{faze.map((o) => <li key={o}>Faza {o} – {(d.dinamika[o] || []).map((r) => r.p + '% ' + r.t).join(', ')}</li>)}<li>Računi će se izrađivati za svaku pojedinačnu fazu projekta</li></ul>
-      <h3>VII. Rok valjanosti ponude</h3>
-      <p>Sve eventualne promjene i dopune opsega izvršenja radova na zahtjev Naručitelja i Isporučitelja, rješavat će se pisanom dopunom ponudi.<br />Rok valjanosti ponude iznosi {d.rokValjanosti || 30} dana.<br />Prihvaćanje ponude nalaže izradu i potpis Ugovora između dviju strana, sukladno prihvaćenoj i obostrano usuglašenoj ponudi.</p>
-      <p>S poštovanjem,</p>
-      <div className="doc-potpis"><div>Ivan Petričec, dipl.ing.arh.</div><div>Marko Paliska, mag.ing.arh.</div></div>
-      <Footer />
+  const B = (id, el) => <Blok id={id} d={d} setD={setD} def={el} />;
+  const zaglavlje = (
+    <div className="doc-head">
+      <div><Logo ured={d.ured} /><div className="small">{u.adresa.join(', ')}</div></div>
+      <div className="r small">{TEL.map((l) => <div key={l}>{l}</div>)}</div>
     </div>
+  );
+  const podnozje = <div className="doc-footer">{u.footer.map((l, i) => <div key={i}>{l}</div>)}</div>;
+  const pecat = potpisi?.[d.ured === 'Aksilap534' ? 'pecatAksilap' : 'pecatBokalab'];
+  return (
+    <>
+      <div className="card noprint small">Kliknite u bilo koji dio teksta i dopišite ili promijenite što želite. Ručno uređeni dijelovi označeni su crtom lijevo i imaju gumb <b>↺ automatski</b>. Tablice s cijenama uvijek se računaju iz obrasca. Pri ispisu u prozoru preglednika isključite „Zaglavlja i podnožja” (Headers and footers), da se ne ispisuje adresa stranice.</div>
+      <div className="dokument">
+        <div className="print-head">{zaglavlje}</div>
+        <div className="print-foot">{podnozje}</div>
+        <table className="print-wrap"><thead><tr><td><div className="head-space" /></td></tr></thead><tfoot><tr><td><div className="foot-space" /></td></tr></tfoot><tbody><tr><td>
+          <div className="screen-only">{zaglavlje}</div>
+          <h2 className="doc-title">Ponuda br. {d.broj} od {datumTekst(d.datum)}</h2>
+          {B('uvod', <>
+            <p>naručitelj: {d.narucitelj}<br />adresa: {d.adresa}{d.mob && <><br />mob: {d.mob}</>}{d.mail && <><br />mail: {d.mail}</>}</p>
+            <p>za izradu projektne dokumentacije za manje zahtjevnu građevinu ({nabroji(faze.map((o) => KRATKO[o]))}) {d.gradjevina} {/,| i /.test(d.cestice) ? 'na obuhvatu kojeg čine čestice (ili dijelovi čestica) oznaka' : 'na čestici oznake'} k.č. {d.cestice}, k.o. {d.ko}{d.lokacija ? ', ' + d.lokacija : ''}, u svrhu ishođenja akta za gradnju i stvaranja uvjeta za gradnju. Pretpostavljena površina građevina iznosi {d.povrsina} m2.</p>
+          </>)}
+          {B('I', <><h3>I. Projektni ured, ovlaštenja i potvrde o stručnim ispitima</h3><p>{u.ovlastenje}</p></>)}
+          {B('II', <>
+            <h3>II. Predmet ponude</h3><p>Ponuda uključuje:</p>
+            {faze.map((o) => <div key={o} className="doc-faza"><b>{o}.</b> {OPIS[o].map((l, i) => <div key={i} className={i ? 'ind' : 'inl'}>{l}</div>)}</div>)}
+            <p>Ovom ponudom nisu obuhvaćene slijedeće usluge:</p>
+            <ul>{NIJE_OBUHVACENO.map((l) => <li key={l}>{l}</li>)}</ul>
+            <p>Napomena: usluge koje nisu obuhvaćene Ponudom mogu se ugovoriti naknadno ako se za njih ukaže potreba.</p>
+          </>)}
+          <h3 className="pb">III. Cijena ponude</h3>
+          {B('III-uvod', <><p>Cijena izrade svih gore navedenih usluga iznosi:</p><p><b>Sažeti izračun po fazama izrade projektne dokumentacije:</b></p></>)}
+          <table className="doc-tab"><thead><tr><th>faza</th><th /><th className="r">€/m2</th><th className="r">ukupno</th></tr></thead>
+            <tbody>{faze.map((o) => <tr key={o}><td>{o}</td><td>{NAZIV_SAZETAK[o]}</td><td className="r">{pov ? iznos(zbrojFaze(d, o) / pov) : ''}</td><td className="r">{iznos(zbrojFaze(d, o))}</td></tr>)}
+              <tr className="tot"><td colSpan={3}>sveukupno ({faze.join('+')}) bez PDV-a</td><td className="r">{iznos(uk)}</td></tr>
+              {u.pdv ? <><tr><td colSpan={3}>PDV 25 %</td><td className="r">{iznos(uk * 0.25)}</td></tr><tr className="tot"><td colSpan={3}>sveukupno s PDV-om</td><td className="r">{iznos(uk * 1.25)}</td></tr></> : <tr><td colSpan={4} className="small">nije u sustavu PDV-a</td></tr>}
+            </tbody></table>
+          {B('III-izv', faze.includes('D') ? <p className="small">*Napomena: Izvedbeni projekt nije obvezan, ali je poželjan za investitora jer olakšava budući razvoj gradilišta i komunikaciju između sudionika. Također, količina mapa projekata izvedbenog projekta može se naknadno ugovoriti, njen se broj, kao i sadržaj unutar zasebnih mapa, može smanjiti ili povećati.</p> : <p />)}
+          <p><b>Raščlanjeni izračun po fazama izrade projektne dokumentacije:</b><br />Brutto cca površina građevine (m2), cca. {d.povrsina} m2</p>
+          <table className="doc-tab"><thead><tr><th /><th>vrsta projekta</th><th className="r">ukupno</th></tr></thead>
+            <tbody>{faze.map((o) => d.stavke.filter((s) => s.faza === o).map((s, i) => <tr key={s.id}><td>{i === 0 ? o : ''}</td><td>{s.opis}</td><td className="r">{iznos(s.iznos)}</td></tr>))}
+              <tr className="tot"><td colSpan={2}>ukupno ({faze.join('+')}) bez PDV-a</td><td className="r">{iznos(uk)}</td></tr></tbody></table>
+          {B('III-nap', <>
+            <p>{u.izdaje}</p>
+            <p>Pri izradi računa za idejni i glavni projekt, referentni parametar izračuna jest površina po m2 svih projektiranih građevina na čestici iz idejnog rješenja (zatvoreni i otvoreni dijelovi glavne građevine i ostalih pomoćnih građevina poput garaže i sl.) na način da se dijelovi građevine obračunavaju sljedećim koeficijentima:</p>
+            <ul className="dash"><li>Zatvoreni prostori: koef. 1,00</li><li>Natkriveni prostori (loggia, terasa): koef. 0,50</li><li>Nenatkriveni prostori (balkoni, terase): koef. 0,25</li><li>Nadstrešnica, prolaz: koef. 0,25</li><li>Vanjski bazen: koef. 1,00</li><li>Otvorene površine u terenu se ne obračunavaju (staze i sl.)</li></ul>
+            <p>NAPOMENA:<br />Cijena izrade projekta do 200 m2 brutto površine oblikuje se po paušalnom iznosu, dok se cijena izrade projekta iznad 200 m2 oblikuje izračunom €/m2 površine svih građevina na čestici (u slučaju površinskog povećanja građevine većeg od 15% iznad spomenutih 200 m2, korigirat će se cijena glavnog projekta prema izračunu €/m2).</p>
+            {d.napomena && <p>{d.napomena}</p>}
+          </>)}
+          {B('IV', <>
+            <h3>IV. Predmet isporuke</h3>
+            <ul>{faze.flatMap((o) => ISPORUKA[o]).map((l) => <li key={l}>{l}</li>)}</ul>
+            <p>Obveza projektanta je ispuniti potrebne obrasce te zatražiti od investitora sve potrebne dokumente koje postaju sastavni dio projektne dokumentacije, dok je obveza investitora prikupljanje dokumentacije i plaćanje svih pristojbi (biljezi, naknade) te troškova vezanih uz dobivanje dozvole.</p>
+            <p>Prema Zakonu, projektant podnosi zahtjev za ishođenje posebnih uvjeta i uvjeta priključenja putem sustava e-dozvole, a investitor na isti način podnosi zahtjev za ishođenje građevinske dozvole te naknadnu prijavu građenja. Podnošenje zahtjeva u sustav e-dozvole za lokacijsku i građevinsku dozvolu može u ime investitora podnijeti i projektant (uz ovjerenu punomoć), uz naknadu prema tabličnom prikazu ove ponude.</p>
+          </>)}
+          {B('V', <><h3>V. Rok izrade</h3><ul>{faze.flatMap((o) => ROK[o]).map((l) => <li key={l}>{l}</li>)}</ul></>)}
+          <h3>VI. Način/dinamika plaćanja</h3>
+          <ul>{faze.map((o) => <li key={o}>Faza {o} – {(d.dinamika[o] || []).map((r) => r.p + '% ' + r.t).join(', ')}</li>)}<li>Računi će se izrađivati za svaku pojedinačnu fazu projekta</li></ul>
+          {B('VII', <><h3>VII. Rok valjanosti ponude</h3><p>Sve eventualne promjene i dopune opsega izvršenja radova na zahtjev Naručitelja i Isporučitelja, rješavat će se pisanom dopunom ponudi.<br />Rok valjanosti ponude iznosi {d.rokValjanosti || 30} dana.<br />Prihvaćanje ponude nalaže izradu i potpis Ugovora između dviju strana, sukladno prihvaćenoj i obostrano usuglašenoj ponudi.</p><p>S poštovanjem,</p></>)}
+          <div className="doc-potpis">
+            <div className="potpis">{potpisi?.ivan && <img src={potpisi.ivan} alt="" />}<div>Ivan Petričec, dipl.ing.arh.</div></div>
+            <div className="pecat">{pecat && <img src={pecat} alt="" />}</div>
+            <div className="potpis">{potpisi?.marko && <img src={potpisi.marko} alt="" />}<div>Marko Paliska, mag.ing.arh.</div></div>
+          </div>
+          {!potpisi && <p className="noprint muted small">Potpisi i pečati još nisu dodani. Dodajte ih u kartici Postavke.</p>}
+          <div className="screen-only">{podnozje}</div>
+        </td></tr></tbody></table>
+      </div>
+    </>
   );
 }

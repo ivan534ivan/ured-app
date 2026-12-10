@@ -26,3 +26,6 @@ export async function uveziPocetno(seed) {
   seed.projekti.forEach(({ id, ...x }) => batch.set(doc(db, 'projekti', id), x));
   await batch.commit();
 }
+
+export const pratiDokument = (kolekcija, id, cb, err) =>
+  onSnapshot(doc(db, kolekcija, id), (d) => cb(d.exists() ? d.data() : null), err);
