@@ -60,7 +60,9 @@ ul.dash { list-style: '- '; }
   .dokument { border: none; padding: 0; margin: 0; max-width: none; }
   .print-head { display: block; position: fixed; top: 0; left: 0; right: 0; background: #fff; }
   .print-foot { display: block; position: fixed; bottom: 0; left: 0; right: 0; background: #fff; } .print-foot .doc-footer { margin: 0; }
-  .head-space { display: block; height: 62px; } .foot-space { display: block; height: 42px; }
+  .print-head { height: 22mm; overflow: hidden; } .print-foot { height: 11mm; overflow: hidden; }
+  .head-space { display: block; height: 27mm; } .foot-space { display: block; height: 15mm; }
+  body > *:not(#root), #root ~ * { display: none !important; }
   .pb { page-break-before: always; } .dokument table.doc-tab, .dokument li, .doc-potpis { page-break-inside: avoid; }
   .blok.rucno { border: none; padding: 0; margin: 0; } .uredivo:hover { background: none; }
 }

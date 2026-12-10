@@ -245,7 +245,7 @@ export function UredivTekst({ d, setD, potpisi }) {
   const zaglavlje = (
     <div className="doc-head">
       <div><Logo ured={d.ured} /><div className="small">{u.adresa.join(', ')}</div></div>
-      <div className="r small">{TEL.map((l) => <div key={l}>{l}</div>)}</div>
+      <div className="r small"><div>{TEL[0]} · {TEL[1]}</div><div>{TEL[2]} · {TEL[3]}</div></div>
     </div>
   );
   const podnozje = <div className="doc-footer">{u.footer.map((l, i) => <div key={i}>{l}</div>)}</div>;
