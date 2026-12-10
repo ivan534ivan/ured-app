@@ -1,0 +1,254 @@
+[
+ {
+  "id": "s-statika-d4d",
+  "naziv": "D4D",
+  "struka": "Statika",
+  "pdv": true,
+  "kontakt": "",
+  "napomena": "",
+  "cijene": [
+   {
+    "id": "c0",
+    "od": "",
+    "pausal": 600,
+    "m2": 3,
+    "troskovnik": null,
+    "napomena": ""
+   }
+  ]
+ },
+ {
+  "id": "s-statika-sasa-petrlic",
+  "naziv": "Saša Petrlić",
+  "struka": "Statika",
+  "pdv": false,
+  "kontakt": "",
+  "napomena": "",
+  "cijene": [
+   {
+    "id": "c0",
+    "od": "",
+    "pausal": 600,
+    "m2": 3,
+    "troskovnik": null,
+    "napomena": ""
+   }
+  ]
+ },
+ {
+  "id": "s-statika-bottom-up-natasa-novakovic",
+  "naziv": "Bottom Up - Nataša Novaković",
+  "struka": "Statika",
+  "pdv": true,
+  "kontakt": "",
+  "napomena": "",
+  "cijene": [
+   {
+    "id": "c0",
+    "od": "",
+    "pausal": 700,
+    "m2": null,
+    "troskovnik": null,
+    "napomena": "ne radi po €/m2"
+   }
+  ]
+ },
+ {
+  "id": "s-elektro-mep-elektroprojekt",
+  "naziv": "MEP - elektroprojekt",
+  "struka": "Elektro",
+  "pdv": true,
+  "kontakt": "",
+  "napomena": "",
+  "cijene": [
+   {
+    "id": "c0",
+    "od": "",
+    "pausal": 400,
+    "m2": 3.5,
+    "troskovnik": 120,
+    "napomena": "€/m² raspon 3,2–3,5"
+   }
+  ]
+ },
+ {
+  "id": "s-elektro-valter-brnobic",
+  "naziv": "Valter Brnobić",
+  "struka": "Elektro",
+  "pdv": true,
+  "kontakt": "",
+  "napomena": "",
+  "cijene": [
+   {
+    "id": "c0",
+    "od": "",
+    "pausal": null,
+    "m2": null,
+    "troskovnik": null,
+    "napomena": ""
+   }
+  ]
+ },
+ {
+  "id": "s-elektro-opting",
+  "naziv": "Opting",
+  "struka": "Elektro",
+  "pdv": true,
+  "kontakt": "",
+  "napomena": "",
+  "cijene": [
+   {
+    "id": "c0",
+    "od": "",
+    "pausal": 1000,
+    "m2": null,
+    "troskovnik": null,
+    "napomena": ""
+   }
+  ]
+ },
+ {
+  "id": "s-elektro-patrik-teskac",
+  "naziv": "Patrik Teskač",
+  "struka": "Elektro",
+  "pdv": false,
+  "kontakt": "",
+  "napomena": "",
+  "cijene": [
+   {
+    "id": "c0",
+    "od": "",
+    "pausal": 450,
+    "m2": 2.5,
+    "troskovnik": 150,
+    "napomena": ""
+   }
+  ]
+ },
+ {
+  "id": "s-elektro-sedo-mare",
+  "naziv": "Sedo Mare",
+  "struka": "Elektro",
+  "pdv": true,
+  "kontakt": "",
+  "napomena": "",
+  "cijene": [
+   {
+    "id": "c0",
+    "od": "",
+    "pausal": 450,
+    "m2": 1.5,
+    "troskovnik": 100,
+    "napomena": "Idejni projekt uključen u cijenu glavnog"
+   }
+  ]
+ },
+ {
+  "id": "s-strojarstvo-mep-strojarstvo",
+  "naziv": "MEP - strojarstvo",
+  "struka": "Strojarstvo",
+  "pdv": true,
+  "kontakt": "",
+  "napomena": "",
+  "cijene": [
+   {
+    "id": "c0",
+    "od": "",
+    "pausal": 400,
+    "m2": 3.2,
+    "troskovnik": 200,
+    "napomena": "troškovnik raspon 50–200 €"
+   }
+  ]
+ },
+ {
+  "id": "s-strojarstvo-one-project-kruno-brkinjac",
+  "naziv": "One Project - Kruno Brkinjač",
+  "struka": "Strojarstvo",
+  "pdv": true,
+  "kontakt": "",
+  "napomena": "",
+  "cijene": [
+   {
+    "id": "c0",
+    "od": "",
+    "pausal": 500,
+    "m2": 3,
+    "troskovnik": null,
+    "napomena": ""
+   }
+  ]
+ },
+ {
+  "id": "s-strojarstvo-damir-beletic",
+  "naziv": "Damir Beletić",
+  "struka": "Strojarstvo",
+  "pdv": true,
+  "kontakt": "",
+  "napomena": "",
+  "cijene": [
+   {
+    "id": "c0",
+    "od": "",
+    "pausal": null,
+    "m2": null,
+    "troskovnik": null,
+    "napomena": ""
+   }
+  ]
+ },
+ {
+  "id": "s-vik-instaling-lea-malic",
+  "naziv": "Instaling - Lea Malić",
+  "struka": "ViK",
+  "pdv": false,
+  "kontakt": "",
+  "napomena": "",
+  "cijene": [
+   {
+    "id": "c0",
+    "od": "",
+    "pausal": 350,
+    "m2": 2,
+    "troskovnik": null,
+    "napomena": ""
+   }
+  ]
+ },
+ {
+  "id": "s-bazen-mep-strojarstvo",
+  "naziv": "MEP - strojarstvo",
+  "struka": "Bazen",
+  "pdv": true,
+  "kontakt": "",
+  "napomena": "",
+  "cijene": [
+   {
+    "id": "c0",
+    "od": "",
+    "pausal": 400,
+    "m2": null,
+    "troskovnik": null,
+    "napomena": ""
+   }
+  ]
+ },
+ {
+  "id": "s-bazen-damir-beletic",
+  "naziv": "Damir Beletić",
+  "struka": "Bazen",
+  "pdv": false,
+  "kontakt": "",
+  "napomena": "",
+  "cijene": [
+   {
+    "id": "c0",
+    "od": "",
+    "pausal": 350,
+    "m2": null,
+    "troskovnik": null,
+    "napomena": ""
+   }
+  ]
+ }
+]

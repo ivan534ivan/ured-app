@@ -32,3 +32,5 @@ th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #EFEDE6; 
 .form label { display: grid; grid-template-columns: 220px 1fr; gap: 10px; align-items: center; margin: 6px 0; }
 .st1 { background: #FBEFD5; } .st2 { background: #E2ECF7; } .st3 { background: #DDEFE4; }
 @media (max-width: 700px) { .form label { grid-template-columns: 1fr; } th, td { padding: 6px; } }
+tr.grp td { border-top: 2px solid #E4E2DC; } tr.cur td { background: #F4FAF6; }
+select.nije-odabran { color: #8A5A00; background: #FFF8E8; } select.dodaj { margin-top: 4px; color: #2F5D50; }
