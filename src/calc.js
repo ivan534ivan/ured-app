@@ -1,0 +1,43 @@
+export const eur = (n) => {
+  const r = Math.round((n || 0) * 100) / 100;
+  return r.toLocaleString('hr-HR', Number.isInteger(r) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+};
+export const STATUS_IZRADE = ['Nije započeto', 'U izradi', 'Predano investitoru', 'Završeno'];
+export const STATUS_RATE = { nije: 'Nije fakturirano', izdano: 'Račun izdan', placeno: 'Plaćeno' };
+export const SLJEDECI = { nije: 'izdano', izdano: 'placeno', placeno: 'nije' };
+
+export function zbroj(p) {
+  let u = 0, f = 0, n = 0, su = 0, sn = 0;
+  (p.faze || []).forEach((fa) => {
+    const sur = (fa.suradnici || []).reduce((a, x) => a + (+x.iznos || 0), 0);
+    const k = fa.iznos ? sur / fa.iznos : 0;
+    (fa.obroci || []).forEach((o) => {
+      u += o.iznos; su += o.iznos * k;
+      if (o.status !== 'nije') f += o.iznos;
+      if (o.status === 'placeno') { n += o.iznos; sn += o.iznos * k; }
+    });
+  });
+  return { ugovoreno: u, fakturirano: f, naplaceno: n, suradnici: su, naplSur: sn, preostalo: u - n };
+}
+export const surFaze = (fa) => (fa.suradnici || []).reduce((a, x) => a + (+x.iznos || 0), 0);
+export const fakturiranoFaze = (fa) => (fa.obroci || []).filter((o) => o.status !== 'nije').reduce((a, o) => a + o.iznos, 0);
+export const uid = () => Math.random().toString(36).slice(2, 10);
+
+// Zadana dinamika plaćanja iz ponuda ureda
+export const DINAMIKA = {
+  A: [['Predujam', 75], ['Po završetku', 25]],
+  B: [['Po začetku izrade', 50], ['Po predaji investitoru', 30], ['Po ishođenju GD', 20]],
+  C: [['Po začetku izrade', 60], ['Po predaji investitoru', 40]],
+  D: [['Predujam', 60], ['Po završetku', 40]],
+  E: [['Predujam', 60], ['Po završetku', 40]]
+};
+export const FAZE = {
+  A: ['Idejno rješenje + elaborat', '2.1–2.2'], B: ['Idejni projekt za GD', '2.4'], C: ['Glavni projekt', '2.6'], D: ['Izvedbeni projekt', '2.8'], E: ['Troškovnici', '2.9']
+};
+export function obrociIzDinamike(oznaka, iznos) {
+  const d = DINAMIKA[oznaka] || [['Predujam', 50], ['Po završetku', 50]];
+  const out = d.map(([l, ps], j) => ({ id: uid(), opis: (j + 1) + '. obrok · ' + l + ' (' + ps + ' %)', iznos: Math.round(iznos * ps) / 100, status: 'nije', racun: '' }));
+  const tot = out.reduce((a, o) => a + o.iznos, 0);
+  out[out.length - 1].iznos = Math.round((out[out.length - 1].iznos + iznos - tot) * 100) / 100;
+  return out;
+}
