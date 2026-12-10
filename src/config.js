@@ -10,8 +10,8 @@ export const firebaseConfig = {
 
 // E-mail adrese koje smiju koristiti aplikaciju. Ista lista mora biti u firestore.rules.
 export const DOZVOLJENI = [
-  // 'ivan@primjer.hr',
-  // 'kolega@primjer.hr'
+  'ivan@aksilap534.hr',
+  'marko@aksilap534.hr'
 ];
 
 export const UREDI = ['Aksilap534', 'Studio Bokalab'];
