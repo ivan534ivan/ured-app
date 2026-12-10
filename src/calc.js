@@ -41,3 +41,13 @@ export function obrociIzDinamike(oznaka, iznos) {
   out[out.length - 1].iznos = Math.round((out[out.length - 1].iznos + iznos - tot) * 100) / 100;
   return out;
 }
+
+// Broj projekta (vlastita numeracija ureda); broj ponude ostaje u polju "broj"
+export const brojP = (p) => p.brojProjekta || '';
+export const oznakaP = (p) => (p.brojProjekta ? p.brojProjekta : 'bez broja');
+const kljuc = (b) => { const [n, g] = String(b || '').split('/'); return (+g || 0) * 100000 + (parseInt(n) || 0); };
+export const sortProjekti = (l) => l.sort((x, y) => kljuc(y.brojProjekta) - kljuc(x.brojProjekta) || kljuc(y.broj) - kljuc(x.broj));
+export function sljedeciBrojProjekta(projekti, godina = new Date().getFullYear()) {
+  const n = projekti.map((p) => String(p.brojProjekta || '').split('/')).filter(([, g]) => +g === godina).map(([n]) => parseInt(n) || 0);
+  return (Math.max(0, ...n) + 1) + '/' + godina;
+}

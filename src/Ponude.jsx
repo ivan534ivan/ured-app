@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { spremi, obrisi } from './firebase.js';
-import { uid, FAZE } from './calc.js';
+import { uid, FAZE, sljedeciBrojProjekta } from './calc.js';
 import { preuzmiPdf } from './pdf.js';
 
 // ---------- podaci ureda (zaglavlje i podnožje ponude) ----------
@@ -104,7 +104,7 @@ export function Ponude({ ponude, otvori }) {
 }
 
 // ---------- uređivanje jedne ponude ----------
-export function Ponuda({ po, investitori, suradnici, potpisi, natrag, otvoriProjekt }) {
+export function Ponuda({ po, projekti = [], investitori, suradnici, potpisi, natrag, otvoriProjekt }) {
   const [d, setD] = useState(po);
   const [ok, setOk] = useState('');
   const [prikaz, setPrikaz] = useState('obrazac');
@@ -140,7 +140,7 @@ export function Ponuda({ po, investitori, suradnici, potpisi, natrag, otvoriProj
       return { id: pid + 'f' + o, oznaka: o, naziv: FAZE[o][0], pravilnik: FAZE[o][1], iznos: iz, status: 0, rok: '', suradnici: Object.entries(sur).map(([struka, iznos]) => ({ struka, iznos, suradnikId: '' })), obroci };
     });
     const naziv = d.narucitelj + (d.lokacija ? ' (' + d.lokacija.replace(/^(u|na)\s+/i, '') + ')' : '');
-    await spremi('projekti', pid, { broj: d.broj, naziv, vrsta: 'projektiranje', nositelj: d.ured, investitorId: invId || '', napomena: 'Iz ponude ' + d.broj + ' (aplikacija).', faze, zadaci: [] });
+    await spremi('projekti', pid, { brojProjekta: sljedeciBrojProjekta(projekti), broj: d.broj, naziv, vrsta: 'projektiranje', nositelj: d.ured, investitorId: invId || '', napomena: 'Iz ponude ' + d.broj + ' (aplikacija).', faze, zadaci: [] });
     const x = { ...d, status: 'prihvacena', projektId: pid, investitorId: invId || '' };
     setD(x); await spremiP(x); otvoriProjekt(pid);
   };

@@ -73,7 +73,7 @@ export function Suradnik({ x, natrag, projekti = [], otvoriProjekt }) {
         <button onClick={() => confirm('Obrisati suradnika ' + x.naziv + '?') && obrisi('suradnici', x.id).then(natrag)}>Obriši suradnika</button></div>
       <h3>Projekti</h3>
       {(() => { const r = projekti.flatMap((p) => p.faze.flatMap((f) => (f.suradnici || []).filter((y) => y.suradnikId === x.id).map((y, i) => ({ p, f, y, k: p.id + f.id + i })))); return r.length === 0 ? <p className="muted">Suradnik još nije dodan ni na jedan projekt.</p> :
-        <table><tbody>{r.map(({ p, f, y, k }) => <tr key={k} className="link" onClick={() => otvoriProjekt && otvoriProjekt(p.id)}><td>{p.broj} · {p.naziv}</td><td>{f.oznaka} · {f.naziv}</td><td className="r">{eur(+y.iznos || 0)}</td></tr>)}
+        <table><tbody>{r.map(({ p, f, y, k }) => <tr key={k} className="link" onClick={() => otvoriProjekt && otvoriProjekt(p.id)}><td>{p.brojProjekta || 'ponuda ' + p.broj} · {p.naziv}</td><td>{f.oznaka} · {f.naziv}</td><td className="r">{eur(+y.iznos || 0)}</td></tr>)}
           <tr className="tot"><td>Ukupno</td><td /><td className="r">{eur(r.reduce((a, { y }) => a + (+y.iznos || 0), 0))}</td></tr></tbody></table>; })()}
     </>
   );
