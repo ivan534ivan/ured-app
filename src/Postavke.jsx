@@ -14,7 +14,7 @@ const ucitaj = (file) => new Promise((res, rej) => {
   r.onerror = rej; r.readAsDataURL(file);
 });
 
-export function Postavke({ potpisi }) {
+export function Postavke({ potpisi, izvoz }) {
   const [poruka, setPoruka] = useState('');
   const postavi = async (k, file) => {
     if (!file) return;
@@ -35,6 +35,9 @@ export function Postavke({ potpisi }) {
         </div>))}
       </div>
       <p className="muted">{poruka}</p>
+      <h2>Sigurnosna kopija</h2>
+      <p className="muted">Preuzima sve podatke (projekti, investitori, suradnici, ponude) u jednu datoteku. Preporuka: jednom mjesečno.</p>
+      <button onClick={izvoz}>Preuzmi sigurnosnu kopiju</button>
     </>
   );
 }

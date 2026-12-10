@@ -66,3 +66,27 @@ ul.dash { list-style: '- '; }
   .pb { page-break-before: always; } .dokument table.doc-tab, .dokument li, .doc-potpis { page-break-inside: avoid; }
   .blok.rucno { border: none; padding: 0; margin: 0; } .uredivo:hover { background: none; }
 }
+/* ---------- mobitel ---------- */
+@media (max-width: 760px) {
+  body { font-size: 15px; }
+  .hm { display: none !important; }
+  header { padding: 8px 10px; gap: 6px; }
+  header nav { order: 10; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; flex-wrap: nowrap; padding-bottom: 2px; }
+  header nav .tab { white-space: nowrap; padding: 8px 12px; }
+  main { padding: 10px 10px 60px; }
+  h1 { font-size: 20px; margin: 4px 0 10px; }
+  button, select, input { min-height: 38px; }
+  input, select, textarea { font-size: 16px; }
+  input.num { width: 90px; }
+  table:not(.doc-tab) { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table:not(.doc-tab) td, table:not(.doc-tab) th { white-space: nowrap; }
+  tr.link td:first-child { white-space: normal; min-width: 160px; }
+  .kpis { grid-template-columns: 1fr 1fr; gap: 8px; } .big { font-size: 17px; }
+  .card { padding: 12px; }
+  .row { gap: 6px; }
+  .tabs { overflow-x: auto; }
+  .dokument { padding: 18px 14px; font-size: 13px; }
+  .vrati { position: static; transform: none; margin-bottom: 4px; }
+  .doc-head { flex-direction: column; gap: 4px; } .doc-head .r { text-align: left; }
+  .form label { grid-template-columns: 1fr; gap: 2px; }
+}

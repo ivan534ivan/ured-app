@@ -80,18 +80,18 @@ function Ured({ user }) {
   else if (ekran.s === 'ponuda') {
     const po = (ponude || []).find((y) => y.id === ekran.id);
     sadrzaj = po ? <Ponuda key={po.id} po={po} investitori={investitori} suradnici={suradnici || []} potpisi={potpisi} natrag={() => setEkran({ s: 'ponude' })} otvoriProjekt={(id) => setEkran({ s: 'projekt', id })} /> : <p>Učitavanje…</p>;
-  } else if (ekran.s === 'postavke') sadrzaj = <Postavke potpisi={potpisi} />;
+  } else if (ekran.s === 'postavke') sadrzaj = <Postavke potpisi={potpisi} izvoz={izvoz} />;
   else if (ekran.s === 'novi') sadrzaj = <NoviProjekt investitori={investitori} gotovo={(id) => setEkran({ s: 'projekt', id })} />;
 
   return (
     <div className="app">
       <header className="noprint">
-        <b>Ured</b>
+        <b className="brand">Ured</b>
         <nav>{nav.map(([k, l]) => <button key={k} className={ekran.s.startsWith(k.slice(0, -2)) ? 'tab on' : 'tab'} onClick={() => setEkran({ s: k })}>{l}</button>)}</nav>
         <span className="sp" />
-        {projekti?.length > 0 && <button onClick={() => setEkran({ s: 'novi' })}>+ Novi projekt</button>}
-        {projekti?.length > 0 && <button onClick={izvoz} title="Preuzmi kopiju svih podataka">Sigurnosna kopija</button>}
-        <span className="muted small">{user.email}</span>
+        {projekti?.length > 0 && <button onClick={() => setEkran({ s: 'novi' })}>+ <span className="hm">Novi </span>projekt</button>}
+        {projekti?.length > 0 && <button className="hm" onClick={izvoz} title="Preuzmi kopiju svih podataka">Sigurnosna kopija</button>}
+        <span className="muted small hm">{user.email}</span>
         <button onClick={odjava}>Odjava</button>
       </header>
       <main>{sadrzaj}</main>
@@ -145,9 +145,9 @@ function Projekti({ projekti, invMap, otvori }) {
         <input placeholder="Traži…" value={q} onChange={(e) => setQ(e.target.value)} />
         <select value={ured} onChange={(e) => setUred(e.target.value)}><option value="">Svi uredi</option>{UREDI.map((u) => <option key={u}>{u}</option>)}</select>
       </div>
-      <table><thead><tr><th>Broj · naziv</th><th>Investitor</th><th>Ured</th><th className="r">Ugovoreno</th><th className="r">Naplaćeno</th><th>Naplata</th></tr></thead>
+      <table><thead><tr><th>Broj · naziv</th><th className="hm">Investitor</th><th className="hm">Ured</th><th className="r hm">Ugovoreno</th><th className="r">Naplaćeno</th><th>Naplata</th></tr></thead>
         <tbody>{lst.map((p) => { const s = zbroj(p); const pct = s.ugovoreno ? Math.round((s.naplaceno / s.ugovoreno) * 100) : 0; return (
-          <tr key={p.id} className="link" onClick={() => otvori(p.id)}><td><b>{p.broj}</b> · {p.naziv}</td><td>{invMap[p.investitorId]?.ime || '—'}</td><td>{p.nositelj}</td><td className="r">{eur(s.ugovoreno)}</td><td className="r">{eur(s.naplaceno)}</td><td><div className="bar"><i style={{ width: pct + '%' }} /></div><span className="small muted">{pct} %</span></td></tr>); })}</tbody></table>
+          <tr key={p.id} className="link" onClick={() => otvori(p.id)}><td><b>{p.broj}</b> · {p.naziv}</td><td className="hm">{invMap[p.investitorId]?.ime || '—'}</td><td className="hm">{p.nositelj}</td><td className="r hm">{eur(s.ugovoreno)}</td><td className="r">{eur(s.naplaceno)}</td><td><div className="bar"><i style={{ width: pct + '%' }} /></div><span className="small muted">{pct} %</span></td></tr>); })}</tbody></table>
     </>
   );
 }

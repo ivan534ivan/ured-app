@@ -97,8 +97,8 @@ export function Ponude({ ponude, otvori }) {
     <>
       <div className="row"><h1>Ponude</h1><span className="sp" /><span className="muted">Nova ponuda:</span><button className="primary" onClick={() => nova('Studio Bokalab')}>+ Studio Bokalab</button><button className="primary" onClick={() => nova('Aksilap534')}>+ Aksilap534</button></div>
       {ponude.length === 0 ? <p className="muted">Još nema ponuda izrađenih u aplikaciji. Kliknite „Nova ponuda”.</p> :
-        <table><thead><tr><th>Broj</th><th>Datum</th><th>Naručitelj</th><th>Lokacija</th><th>Ured</th><th className="r">Iznos</th><th>Status</th></tr></thead>
-          <tbody>{ponude.map((p) => <tr key={p.id} className="link" onClick={() => otvori(p.id)}><td><b>{p.broj}</b></td><td>{p.datum?.split('-').reverse().join('.')}.</td><td>{p.narucitelj || '—'}</td><td>{[p.cestice && 'k.č. ' + p.cestice, p.ko && 'k.o. ' + p.ko].filter(Boolean).join(', ')}</td><td>{p.ured}</td><td className="r">{iznos(ukupnoPonude(p))} €</td><td><span className={'pill p-' + p.status}>{STATUS_PONUDE[p.status]}</span></td></tr>)}</tbody></table>}
+        <table><thead><tr><th>Broj</th><th className="hm">Datum</th><th>Naručitelj</th><th className="hm">Lokacija</th><th className="hm">Ured</th><th className="r">Iznos</th><th>Status</th></tr></thead>
+          <tbody>{ponude.map((p) => <tr key={p.id} className="link" onClick={() => otvori(p.id)}><td><b>{p.broj}</b></td><td className="hm">{p.datum?.split('-').reverse().join('.')}.</td><td>{p.narucitelj || '—'}</td><td className="hm">{[p.cestice && 'k.č. ' + p.cestice, p.ko && 'k.o. ' + p.ko].filter(Boolean).join(', ')}</td><td className="hm">{p.ured}</td><td className="r">{iznos(ukupnoPonude(p))} €</td><td><span className={'pill p-' + p.status}>{STATUS_PONUDE[p.status]}</span></td></tr>)}</tbody></table>}
     </>
   );
 }
