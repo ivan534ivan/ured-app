@@ -34,3 +34,21 @@ th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #EFEDE6; 
 @media (max-width: 700px) { .form label { grid-template-columns: 1fr; } th, td { padding: 6px; } }
 tr.grp td { border-top: 2px solid #E4E2DC; } tr.cur td { background: #F4FAF6; }
 select.nije-odabran { color: #8A5A00; background: #FFF8E8; } select.dodaj { margin-top: 4px; color: #2F5D50; }
+.chk { display: inline-flex; gap: 6px; align-items: center; margin-right: 14px; }
+.din { display: inline-flex; gap: 4px; align-items: center; margin-right: 12px; } input.pct { width: 56px; text-align: right; }
+.pill.p-nacrt { background: #F0EEE8; color: #5C5C58; } .pill.p-poslana { background: #E2ECF7; color: #1F4E7A; } .pill.p-prihvacena { background: #DDEFE4; color: #1E6B3F; } .pill.p-odbijena { background: #F6E0DD; color: #A3352B; }
+/* dokument ponude */
+.dokument { background: #fff; max-width: 820px; margin: 12px auto; padding: 48px 56px; border: 1px solid #E4E2DC; font: 13px/1.5 Arial, Helvetica, sans-serif; color: #000; }
+.dokument.uredivo:focus { outline: 2px solid #2F5D50; outline-offset: 4px; }
+.dokument h3 { font-size: 14px; margin: 18px 0 6px; } .doc-title { font-size: 16px; margin: 18px 0 12px; }
+.doc-head { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 8px; }
+.doc-faza { margin: 6px 0 6px 18px; } .doc-faza .inl { display: inline; } .doc-faza .ind { margin-left: 18px; }
+.doc-tab { border: none; border-radius: 0; margin: 6px 0 10px; } .doc-tab th, .doc-tab td { padding: 3px 6px; border-bottom: 1px solid #ddd; background: none; font-size: 12px; color: #000; } .doc-tab tr.tot td { font-weight: 700; background: none; }
+.doc-footer { font-size: 9px; color: #555; border-top: 1px solid #bbb; padding-top: 4px; margin: 18px 0 6px; }
+.doc-potpis { display: flex; justify-content: space-between; margin: 30px 0 10px; }
+ul.dash { list-style: '- '; }
+@media print {
+  @page { size: A4; margin: 15mm; }
+  body { background: #fff; } .noprint, header { display: none !important; } main { padding: 0; max-width: none; }
+  .dokument { border: none; padding: 0; margin: 0; max-width: none; } .pb { page-break-before: always; } .dokument table, .dokument li { page-break-inside: avoid; }
+}

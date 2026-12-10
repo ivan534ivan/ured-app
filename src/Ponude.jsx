@@ -1,0 +1,292 @@
+import { useEffect, useRef, useState } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { spremi, obrisi } from './firebase.js';
+import { uid, FAZE } from './calc.js';
+
+// ---------- podaci ureda (zaglavlje i podnožje ponude) ----------
+const TEL = ['marko@aksilap534.hr', '+385 95 822 7150', 'ivan@aksilap534.hr', '+385 95 814 7475'];
+export const URED_PODACI = {
+  'Studio Bokalab': {
+    naziv: 'Studio Bokalab j.d.o.o.', adresa: ['Dobri dol 54', '10 123 Zagreb, Hrvatska'], pdv: false,
+    ovlastenje: 'Studio Bokalab j.d.o.o. je ovlaštena pravna osoba za obavljanje stručnih poslova projektiranja, izrade projektne dokumentacije, građenja i nadzora nad građenjem. Direktori tvrtke Marko Paliska, mag.ing.arh. i Ivan Petričec, dipl.ing.arh. ujedno su i ovlašteni inženjeri arhitekture.',
+    izdaje: 'Ponudu izrađuje i izdaje ured studio bokalab j.d.o.o. (nije u sustavu PDV-a)',
+    footer: ['OIB 40471640193 studio bokalab j.d.o.o. registriran je za projektiranje, savjetovanje, nadzor i usluge upisan u', 'MB 05666503 registar trgovačkog suda u Zagrebu, Privredna banka IBAN HR78 23400091111204829']
+  },
+  Aksilap534: {
+    naziv: 'aksilap534', adresa: ['Moslavačka ulica 1', '10310 Ivanić-Grad, Hrvatska'], pdv: true,
+    ovlastenje: 'aksilap 534 d.o.o. je ovlaštena pravna osoba za obavljanje stručnih poslova projektiranja, izrade projektne dokumentacije, građenja i nadzora nad građenjem. Direktori tvrtke Marko Paliska, mag.ing.arh. i Ivan Petričec, dipl.ing.arh. ujedno su i ovlašteni inženjeri arhitekture.',
+    izdaje: 'Ponudu izrađuje i izdaje ured aksilap534 d.o.o. (u sustavu PDV-a)',
+    footer: ['OIB 49605791899 aksilap 534.d.o.o. registriran je za projektiranje, savjetovanje, nadzor i usluge upisan u registar', 'MB 4420721 trgovačkog suda u Zagrebu, članovi uprave Marko Paliska i Ivan Petričec, MBS: 080981478, Privredna banka IBAN HR54 23400091110738012']
+  }
+};
+
+// ---------- standardni tekst po fazama (prema ponudi 266/2026) ----------
+const KRATKO = { A: 'idejno rješenje, opis i grafički prikaz građevine - elaborat za ishođenje uvjeta', B: 'idejni projekt za ishođenje građevinske dozvole', C: 'glavni projekt za prijavu gradilišta', D: 'izvedbeni projekt', E: 'dodatna dokumentacija' };
+const OPIS = {
+  A: ['idejno rješenje za oblikovanje građevine u maksimalno dvije varijante u mjerilu 1:100 koje uključuju analizu lokacije (optimalni uvjeti prostorne dispozicije prostorija unutar građevine, zelenilo, osunčanje, vjetar...) iščitavanje prostorno-planske dokumentacije, i 3D radne vizualizacije. Uvjet za izradu jest geodetska podloga čestice s visinskim kotama u dwg i txt formatu.',
+    'Opis i grafički prikaz građevine u svojstvu elaborata na temelju odabranog idejnog rješenja koji prikazuje smještaj građevine/a na terenu, tlocrte, presjeke i pročelja građevine u svrhu ishođenja posebnih uvjeta i uvjeta priključenja (HEP, HAKOM, Vodovod, Odvodnja, Hrvatske vode...)'],
+  B: ['idejni projekt za ishođenje građevinske dozvole u mjerilu 1:100', '- nova zakonska obveza koja prikazuje arhitektonski projekt uz osnovne parametre svih projekata suradnika (projekt statike, strojarski projekt, elektro projekt) u jednoj mapi na osnovu kojih se ishođuje građevinska dozvola, a projekti se razrađuju dalje kroz glavni projekt'],
+  C: ['glavni projekt u mjerilu 1:100 sa slijedećim knjigama', '• arhitektonski projekt', '• građevinski projekt - projekt mehaničke otpornosti i stabilnosti', '• projekt elektroinstalacija', '• projekt vodoopskrbe i odvodnje', '• strojarski projekt - projekt grijanja, hlađenja i ventilacije, projekt plinske instalacije', '• arhitektonski projekt - program racionalne uporabe energije i fizike zgrade'],
+  D: ['izvedbeni projekt (nije obvezan prema ZOG-u, ali se preporuča)', '• arhitektonski projekt - nacrti za izvedbu u mjerilu 1:50, detalji, plan oplate, sheme stolarije i bravarije, plan podova, plan stropova', '• projekt konstrukcije i armature'],
+  E: ['troškovnik', '• troškovnici svih projekata']
+};
+const ISPORUKA = {
+  A: ['Idejno rješenje za oblikovanje građevine', 'Opis i grafički prikaz građevine – (glavni projektant) u svojstvu podnositelja zahtjeva obavlja proceduru ishođenja posebnih uvjeta putem sustava e-dozvole.'],
+  B: ['Idejni projekt za ishođenje građevinske dozvole - predaje se investitoru na hrvatskom jeziku u papirnatom obliku u 1 primjerku te u digitalnom obliku u pdf formatu.'],
+  C: ['Glavni projekt za prijavu gradilišta - predaje se investitoru na hrvatskom jeziku u papirnatom obliku u 2 primjerka te u digitalnom obliku u pdf formatu.'],
+  D: ['Izvedbeni projekt - predaje se investitoru na hrvatskom jeziku u papirnatom obliku u 2 primjerka'],
+  E: ['Troškovnik svih struka – predaje se investitoru u digitalnom obliku']
+};
+const ROK = {
+  A: ['Rok izrade idejnih rješenja iznosi 20 radnih dana od dana prihvaćanja ponude odnosno od međusobno dogovorenog dana između investitora i izrađivača. Početku izrade idejnog rješenja prethodi izrada geodetske snimke terena.', 'Po prihvaćanju idejnog rješenja, izrađuje se Idejni elaborat u roku od 10 dana za prikupljanje posebnih uvjeta od strane javnopravnih tijela (uvjeti prema Zakonu pristižu u roku od 30 dana), koje glavni projektant putem e-dozvole podnosi lokalnom tijelu.'],
+  B: ['Rok za izradu idejnog projekta građevine iznosi 30 radnih dana od dana ishođenja posebnih uvjeta'],
+  C: ['Rok za izradu glavnog projekta iznosi 30 radnih dana od ishođenja građevinske dozvole'],
+  D: ['Rok za izradu izvedbenog projekta iznosi 30 radnih dana od završetka glavnog projekta'],
+  E: []
+};
+const NAZIV_SAZETAK = { A: 'idejno rješenje + elaborat (za PUUP)', B: 'idejni projekt za građevinsku doz.', C: 'glavni projekt za prijavu grad.', D: 'izvedbeni projekt', E: 'troškovnici' };
+const DINAMIKA_OPIS = {
+  A: [['predujam', 75], ['po završetku', 25]],
+  B: [['po začetku izrade idejnog projekta', 30], ['po predaji idejnog projekta investitoru', 55], ['po ishođenju građevinske dozvole', 15]],
+  C: [['po začetku izrade glavnog projekta', 60], ['po predaji glavnog projekta investitoru', 40]],
+  D: [['predujam', 60], ['po završetku', 40]],
+  E: [['predujam', 60], ['po završetku', 40]]
+};
+// Raščlanjene stavke (iznosi iz ponude 266/2026 za 200 m²; mijenjaju se u obrascu)
+const STAVKE = {
+  A: [['idejno rješenje', 1850, ''], ['OGP (za uvjete)', 300, ''], ['podnošenje zahtjeva', 0, '']],
+  B: [['ID.PR. / arhitektonski projekt', 2300, ''], ['ID.PR. / građevinski projekt / statika', 150, 'Statika'], ['ID.PR. / projekt elektroinstalacija', 100, 'Elektro'], ['ID.PR. / projekt ViO', 100, 'ViK'], ['ID.PR. / projekt stroj. instalacija / GiH+V+PG', 100, 'Strojarstvo'], ['podnošenje zahtjeva za GD', 100, '']],
+  C: [['GL.PR. / arhitektonski projekt', 800, ''], ['GL.PR. / projekt rac. up. energije i fizike zgrade', 400, ''], ['GL.PR. / građevinski projekt / statika', 850, 'Statika'], ['GL.PR. / projekt elektroinstalacija', 500, 'Elektro'], ['GL.PR. / projekt ViO', 500, 'ViK'], ['GL.PR. / projekt stroj. instalacija / GiH+V+PG', 600, 'Strojarstvo'], ['podnošenje zahtjeva za prijavu gradilišta', 100, '']],
+  D: [['IZV.PR. / arhitektonski projekt', 1400, ''], ['IZV.PR. / projekt konstrukcije i armature', 1400, 'Statika']],
+  E: [['troškovnici arhitektura', 700, ''], ['troškovnici stroj + elektro + vio', 300, '']]
+};
+const NIJE_OBUHVACENO = ['geomehanički elaborat', 'geodetski postupci (geod. podaci za projekt, iskolčenje, upis zgrade...)', 'projekt interijera', 'projekt hortikulture', 'stručni nadzor građenja / projektni nadzor', 'elaborat zaštite od požara', 'kontrolno izvješće (revizija) glavnog i izvedbenog projekta', 'elaborat etažiranja', 'energetski certifikat', 'profesionalne realistične 3D vizualizacije', 'projekt zaštite građevinske jame', 'projektiranje smart home (KNX) instalacije', 'projekt sustava alternativnih izvora energije (solarni paneli...), ovisno o kW'];
+
+const MJESECI = ['siječnja', 'veljače', 'ožujka', 'travnja', 'svibnja', 'lipnja', 'srpnja', 'kolovoza', 'rujna', 'listopada', 'studenog', 'prosinca'];
+const datumTekst = (d) => { if (!d) return ''; const [y, m, dd] = d.split('-'); return +dd + '. ' + MJESECI[+m - 1] + ' ' + y + '. godine'; };
+const iznos = (n) => (+n || 0).toLocaleString('hr-HR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const nabroji = (l) => (l.length <= 1 ? l.join('') : l.slice(0, -1).join(', ') + ' i ' + l[l.length - 1]);
+const danas = () => new Date().toISOString().slice(0, 10);
+const bez = ({ id, ...r }) => r;
+export const STATUS_PONUDE = { nacrt: 'Nacrt', poslana: 'Poslana', prihvacena: 'Prihvaćena', odbijena: 'Odbijena' };
+
+export const zbrojFaze = (po, o) => (po.stavke || []).filter((s) => s.faza === o).reduce((a, s) => a + (+s.iznos || 0), 0);
+export const ukupnoPonude = (po) => (po.faze || []).reduce((a, o) => a + zbrojFaze(po, o), 0);
+
+function novaPonuda(ponude) {
+  const god = new Date().getFullYear();
+  const brojevi = ponude.map((p) => parseInt(p.broj)).filter((n) => n > 0);
+  const n = Math.max(266, ...brojevi) + 1;
+  const faze = ['A', 'B', 'C', 'D', 'E'];
+  return {
+    broj: n + '/' + god, datum: danas(), ured: 'Studio Bokalab', status: 'nacrt', investitorId: '',
+    narucitelj: '', adresa: '', mob: '', mail: '',
+    gradjevina: 'obiteljske kuće (stambene namjene)', cestice: '', ko: '', lokacija: '', povrsina: 200,
+    faze, stavke: faze.flatMap((o) => STAVKE[o].map(([opis, iz, struka]) => ({ id: uid(), faza: o, opis, iznos: iz, struka }))),
+    dinamika: Object.fromEntries(faze.map((o) => [o, DINAMIKA_OPIS[o].map(([t, p]) => ({ t, p }))])),
+    rokValjanosti: 30, napomena: '', projektId: ''
+  };
+}
+
+// ---------- popis ponuda ----------
+export function Ponude({ ponude, otvori }) {
+  if (ponude === null) return <p>Učitavanje…</p>;
+  const nova = () => { const p = novaPonuda(ponude); const id = 'po-' + p.broj.replace('/', '-'); spremi('ponude', id, p).then(() => otvori(id)); };
+  return (
+    <>
+      <div className="row"><h1>Ponude</h1><span className="sp" /><button className="primary" onClick={nova}>+ Nova ponuda</button></div>
+      {ponude.length === 0 ? <p className="muted">Još nema ponuda izrađenih u aplikaciji. Kliknite „Nova ponuda”.</p> :
+        <table><thead><tr><th>Broj</th><th>Datum</th><th>Naručitelj</th><th>Lokacija</th><th>Ured</th><th className="r">Iznos</th><th>Status</th></tr></thead>
+          <tbody>{ponude.map((p) => <tr key={p.id} className="link" onClick={() => otvori(p.id)}><td><b>{p.broj}</b></td><td>{p.datum?.split('-').reverse().join('.')}.</td><td>{p.narucitelj || '—'}</td><td>{[p.cestice && 'k.č. ' + p.cestice, p.ko && 'k.o. ' + p.ko].filter(Boolean).join(', ')}</td><td>{p.ured}</td><td className="r">{iznos(ukupnoPonude(p))} €</td><td><span className={'pill p-' + p.status}>{STATUS_PONUDE[p.status]}</span></td></tr>)}</tbody></table>}
+    </>
+  );
+}
+
+// ---------- uređivanje jedne ponude ----------
+export function Ponuda({ po, investitori, suradnici, natrag, otvoriProjekt }) {
+  const [d, setD] = useState(po);
+  const [ok, setOk] = useState('');
+  const [prikaz, setPrikaz] = useState('obrazac');
+  useEffect(() => setD(po), [po.id]);
+  const ch = (k, v) => { setD((x) => ({ ...x, [k]: v })); setOk(''); };
+  const spremiP = (x = d) => spremi('ponude', x.id, bez(x)).then(() => setOk('Spremljeno.'));
+
+  const odaberiInv = (id) => { const i = investitori.find((y) => y.id === id); setD((x) => ({ ...x, investitorId: id, ...(i ? { narucitelj: i.ime, adresa: i.adresa || x.adresa, mob: i.tel || x.mob, mail: i.email || x.mail } : {}) })); };
+  const toggleFaza = (o) => setD((x) => {
+    const ima = x.faze.includes(o);
+    const faze = ima ? x.faze.filter((f) => f !== o) : [...x.faze, o].sort();
+    const stavke = ima ? x.stavke.filter((s) => s.faza !== o) : [...x.stavke, ...STAVKE[o].map(([opis, iz, struka]) => ({ id: uid(), faza: o, opis, iznos: iz, struka }))];
+    const dinamika = { ...x.dinamika, [o]: x.dinamika?.[o] || DINAMIKA_OPIS[o].map(([t, p]) => ({ t, p })) };
+    return { ...x, faze, stavke, dinamika };
+  });
+  const setStavka = (id, k, v) => setD((x) => ({ ...x, stavke: x.stavke.map((s) => (s.id === id ? { ...s, [k]: v } : s)) }));
+  const setDin = (o, i, k, v) => setD((x) => ({ ...x, dinamika: { ...x.dinamika, [o]: x.dinamika[o].map((r, j) => (j === i ? { ...r, [k]: v } : r)) } }));
+
+  const uProjekt = async () => {
+    if (!confirm('Označiti ponudu kao prihvaćenu i napraviti projekt ' + d.broj + '?')) return;
+    let invId = d.investitorId;
+    if (!invId && d.narucitelj) { invId = 'i-' + uid(); await spremi('investitori', invId, { ime: d.narucitelj, vrsta: 'Fizička osoba', oib: '', adresa: d.adresa || '', kontakt: '', email: d.mail || '', tel: d.mob || '', iban: '', napomena: '' }); }
+    const pid = 'p' + d.broj.replace(/\W+/g, '_') + '_' + uid();
+    const faze = d.faze.map((o) => {
+      const iz = zbrojFaze(d, o);
+      const din = d.dinamika[o] || [];
+      const obroci = din.map((r, j) => ({ id: uid(), opis: (j + 1) + '. obrok · ' + r.t + ' (' + r.p + ' %)', iznos: Math.round(iz * r.p) / 100, status: 'nije', racun: '' }));
+      const tot = obroci.reduce((a, x) => a + x.iznos, 0);
+      if (obroci.length) obroci[obroci.length - 1].iznos = Math.round((obroci[obroci.length - 1].iznos + iz - tot) * 100) / 100;
+      const sur = {};
+      d.stavke.filter((s) => s.faza === o && s.struka).forEach((s) => { sur[s.struka] = (sur[s.struka] || 0) + (+s.iznos || 0); });
+      return { id: pid + 'f' + o, oznaka: o, naziv: FAZE[o][0], pravilnik: FAZE[o][1], iznos: iz, status: 0, rok: '', suradnici: Object.entries(sur).map(([struka, iznos]) => ({ struka, iznos, suradnikId: '' })), obroci };
+    });
+    const naziv = d.narucitelj + (d.lokacija ? ' (' + d.lokacija.replace(/^(u|na)\s+/i, '') + ')' : '');
+    await spremi('projekti', pid, { broj: d.broj, naziv, vrsta: 'projektiranje', nositelj: d.ured, investitorId: invId || '', napomena: 'Iz ponude ' + d.broj + ' (aplikacija).', faze, zadaci: [] });
+    const x = { ...d, status: 'prihvacena', projektId: pid, investitorId: invId || '' };
+    setD(x); await spremiP(x); otvoriProjekt(pid);
+  };
+
+  const uk = ukupnoPonude(d);
+  return (
+    <>
+      <div className="row noprint"><button className="link-btn" onClick={natrag}>← Ponude</button><span className="sp" />
+        <div className="tabs" style={{ margin: 0, border: 0 }}>
+          <button className={prikaz === 'obrazac' ? 'tab on' : 'tab'} onClick={() => setPrikaz('obrazac')}>Obrazac</button>
+          <button className={prikaz === 'tekst' ? 'tab on' : 'tab'} onClick={() => setPrikaz('tekst')}>Tekst ponude</button>
+        </div>
+        <button className="primary" onClick={() => { document.activeElement?.blur(); setTimeout(() => setD((x) => { spremiP(x); return x; }), 50); }}>Spremi</button>
+        <button onClick={() => { document.activeElement?.blur(); setTimeout(() => { setD((x) => { spremiP(x); return x; }); setPrikaz('tekst'); setTimeout(() => window.print(), 300); }, 50); }}>Ispis / PDF</button>
+        <span className="muted">{ok}</span>
+      </div>
+      {prikaz === 'tekst' ? <UredivTekst d={d} setD={(f) => { setD(f); setOk(''); }} /> : (
+        <div className="noprint">
+          <h1>Ponuda {d.broj} <span className={'pill p-' + d.status}>{STATUS_PONUDE[d.status]}</span></h1>
+          <div className="card form">
+            <label><span>Broj ponude</span><input value={d.broj} onChange={(e) => ch('broj', e.target.value)} /></label>
+            <label><span>Datum</span><input type="date" value={d.datum} onChange={(e) => ch('datum', e.target.value)} /></label>
+            <label><span>Ured koji izdaje</span><select value={d.ured} onChange={(e) => ch('ured', e.target.value)}>{Object.keys(URED_PODACI).map((u) => <option key={u}>{u}</option>)}</select></label>
+            <label><span>Status</span><select value={d.status} onChange={(e) => ch('status', e.target.value)}>{Object.entries(STATUS_PONUDE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+          </div>
+          <h3>Naručitelj</h3>
+          <div className="card form">
+            <label><span>Postojeći investitor</span><select value={d.investitorId} onChange={(e) => odaberiInv(e.target.value)}><option value="">— novi naručitelj —</option>{investitori.map((i) => <option key={i.id} value={i.id}>{i.ime}</option>)}</select></label>
+            <label><span>Ime i prezime / naziv</span><input value={d.narucitelj} onChange={(e) => ch('narucitelj', e.target.value)} /></label>
+            <label><span>Adresa</span><input value={d.adresa} onChange={(e) => ch('adresa', e.target.value)} /></label>
+            <label><span>Mobitel</span><input value={d.mob} onChange={(e) => ch('mob', e.target.value)} /></label>
+            <label><span>E-mail</span><input value={d.mail} onChange={(e) => ch('mail', e.target.value)} /></label>
+          </div>
+          <h3>Građevina i lokacija</h3>
+          <div className="card form">
+            <label><span>Građevina</span><input value={d.gradjevina} onChange={(e) => ch('gradjevina', e.target.value)} placeholder="obiteljske kuće (stambene namjene)" /></label>
+            <label><span>Čestica / čestice (k.č.)</span><input value={d.cestice} onChange={(e) => ch('cestice', e.target.value)} placeholder="npr. 2036/2 i 2036/1" /></label>
+            <label><span>Katastarska općina (k.o.)</span><input value={d.ko} onChange={(e) => ch('ko', e.target.value)} placeholder="npr. Gornji Stenjevec" /></label>
+            <label><span>Lokacija</span><input value={d.lokacija} onChange={(e) => ch('lokacija', e.target.value)} placeholder="npr. u Ulici Dubje (Perjavica, Zagreb)" /></label>
+            <label><span>Pretpostavljena površina (m²)</span><input type="number" value={d.povrsina} onChange={(e) => ch('povrsina', e.target.value)} /></label>
+          </div>
+          <h3>Faze i cijene</h3>
+          <div className="row">{Object.keys(STAVKE).map((o) => <label key={o} className="chk"><input type="checkbox" checked={d.faze.includes(o)} onChange={() => toggleFaza(o)} /> {o} · {NAZIV_SAZETAK[o]}</label>)}</div>
+          <p className="muted small">Početni iznosi preuzeti su iz ponude 266/2026 (200 m²). Prepravite ih prema projektu. Stavke označene strukom ulaze u projekt kao iznosi za suradnike.</p>
+          {d.faze.map((o) => (
+            <div className="card" key={o}>
+              <div className="row"><b>{o} · {NAZIV_SAZETAK[o]}</b><span className="sp" /><b>{iznos(zbrojFaze(d, o))} €</b></div>
+              <table><tbody>{d.stavke.filter((s) => s.faza === o).map((s) => (
+                <tr key={s.id}><td><input style={{ width: '100%' }} value={s.opis} onChange={(e) => setStavka(s.id, 'opis', e.target.value)} /></td>
+                  <td><select value={s.struka || ''} onChange={(e) => setStavka(s.id, 'struka', e.target.value)}><option value="">naš rad</option>{[...new Set(['Statika', 'Elektro', 'ViK', 'Strojarstvo', 'Bazen', ...suradnici.map((x) => x.struka)])].map((x) => <option key={x}>{x}</option>)}</select></td>
+                  <td className="r"><input className="num" type="number" step="0.01" value={s.iznos} onChange={(e) => setStavka(s.id, 'iznos', e.target.value)} /> €</td>
+                  <td><button className="x" onClick={() => setD((x) => ({ ...x, stavke: x.stavke.filter((y) => y.id !== s.id) }))}>×</button></td></tr>))}</tbody></table>
+              <button className="link-btn small" onClick={() => setD((x) => ({ ...x, stavke: [...x.stavke, { id: uid(), faza: o, opis: '', iznos: 0, struka: '' }] }))}>+ stavka</button>
+              <div className="small" style={{ marginTop: 8 }}><span className="muted">Dinamika plaćanja: </span>
+                {(d.dinamika[o] || []).map((r, i) => <span key={i} className="din"><input className="pct" type="number" value={r.p} onChange={(e) => setDin(o, i, 'p', +e.target.value)} />% <input value={r.t} onChange={(e) => setDin(o, i, 't', e.target.value)} /></span>)}
+                {(d.dinamika[o] || []).reduce((a, r) => a + (+r.p || 0), 0) !== 100 && <span className="err"> zbroj nije 100 %</span>}
+              </div>
+            </div>))}
+          <div className="card row"><b>Sveukupno bez PDV-a</b><span className="sp" /><b>{iznos(uk)} €</b>{URED_PODACI[d.ured].pdv && <span className="muted">· s PDV-om {iznos(uk * 1.25)} €</span>}</div>
+          <h3>Dodatna napomena u ponudi (neobavezno)</h3>
+          <textarea rows={3} value={d.napomena} onChange={(e) => ch('napomena', e.target.value)} />
+          <div className="row" style={{ marginTop: 16 }}>
+            <button className="primary" onClick={() => spremiP()}>Spremi</button>
+            {d.projektId ? <button onClick={() => otvoriProjekt(d.projektId)}>Otvori projekt {d.broj}</button> : <button onClick={uProjekt}>Prihvaćena → napravi projekt</button>}
+            <span className="sp" />
+            {!d.projektId && <button onClick={() => confirm('Obrisati ponudu ' + d.broj + '?') && obrisi('ponude', d.id).then(natrag)}>Obriši ponudu</button>}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ---------- tekst koji se može ručno urediti prije ispisa ----------
+function UredivTekst({ d, setD }) {
+  const ref = useRef(null);
+  const html = d.tekstHtml || renderToStaticMarkup(<TekstPonude d={d} />);
+  const spremiTekst = () => { const h = ref.current.innerHTML; if (h !== html) setD((x) => ({ ...x, tekstHtml: h })); };
+  return (
+    <>
+      <div className="card noprint small">
+        {d.tekstHtml
+          ? <div className="row"><span>Tekst je ručno uređen. Promjene u obrascu (cijene, faze, podaci) više se ne prenose u njega.</span><span className="sp" /><button onClick={() => confirm('Odbaciti ručne izmjene i ponovno složiti tekst iz obrasca?') && setD((x) => ({ ...x, tekstHtml: '' }))}>Vrati automatski tekst</button></div>
+          : <span>Kliknite bilo gdje u tekstu i dopišite ili promijenite što želite, zatim kliknite <b>Spremi</b> ili <b>Ispis / PDF</b>. Savjet: najprije dovršite obrazac, pa tek onda ručno uređujte tekst.</span>}
+      </div>
+      <div ref={ref} className="dokument uredivo" contentEditable suppressContentEditableWarning onBlur={spremiTekst} dangerouslySetInnerHTML={{ __html: html }} />
+    </>
+  );
+}
+
+// ---------- tekst ponude za ispis ----------
+export function TekstPonude({ d }) {
+  const u = URED_PODACI[d.ured];
+  const faze = d.faze;
+  const uk = ukupnoPonude(d);
+  const kratko = nabroji(faze.map((o) => KRATKO[o]));
+  const pov = +d.povrsina || 0;
+  const Footer = () => <div className="doc-footer">{u.footer.map((l, i) => <div key={i}>{l}</div>)}</div>;
+  return (
+    <div>
+      <div className="doc-head">
+        <div><b>{u.naziv}</b>{u.adresa.map((l) => <div key={l}>{l}</div>)}</div>
+        <div className="r">{TEL.map((l) => <div key={l}>{l}</div>)}</div>
+      </div>
+      <h2 className="doc-title">Ponuda br. {d.broj} od {datumTekst(d.datum)}</h2>
+      <p>naručitelj: {d.narucitelj}<br />adresa: {d.adresa}{d.mob && <><br />mob: {d.mob}</>}{d.mail && <><br />mail: {d.mail}</>}</p>
+      <p>za izradu projektne dokumentacije za manje zahtjevnu građevinu ({kratko}) {d.gradjevina} {d.cestice.match(/,| i /) ? 'na obuhvatu kojeg čine čestice (ili dijelovi čestica) oznaka' : 'na čestici oznake'} k.č. {d.cestice}, k.o. {d.ko}{d.lokacija ? ', ' + d.lokacija : ''}, u svrhu ishođenja akta za gradnju i stvaranja uvjeta za gradnju. Pretpostavljena površina građevina iznosi {d.povrsina} m2.</p>
+      <h3>I. Projektni ured, ovlaštenja i potvrde o stručnim ispitima</h3>
+      <p>{u.ovlastenje}</p>
+      <h3>II. Predmet ponude</h3>
+      <p>Ponuda uključuje:</p>
+      {faze.map((o) => <div key={o} className="doc-faza"><b>{o}.</b> {OPIS[o].map((l, i) => <div key={i} className={i ? 'ind' : 'inl'}>{l}</div>)}</div>)}
+      <p>Ovom ponudom nisu obuhvaćene slijedeće usluge:</p>
+      <ul>{NIJE_OBUHVACENO.map((l) => <li key={l}>{l}</li>)}</ul>
+      <p>Napomena: usluge koje nisu obuhvaćene Ponudom mogu se ugovoriti naknadno ako se za njih ukaže potreba.</p>
+      <Footer />
+      <h3 className="pb">III. Cijena ponude</h3>
+      <p>Cijena izrade svih gore navedenih usluga iznosi:</p>
+      <p><b>Sažeti izračun po fazama izrade projektne dokumentacije:</b></p>
+      <table className="doc-tab"><thead><tr><th>faza</th><th /><th className="r">€/m2</th><th className="r">ukupno</th></tr></thead>
+        <tbody>{faze.map((o) => <tr key={o}><td>{o}</td><td>{NAZIV_SAZETAK[o]}</td><td className="r">{pov ? iznos(zbrojFaze(d, o) / pov) : ''}</td><td className="r">{iznos(zbrojFaze(d, o))}</td></tr>)}
+          <tr className="tot"><td colSpan={3}>sveukupno ({faze.join('+')}) bez PDV-a</td><td className="r">{iznos(uk)}</td></tr>
+          {u.pdv ? <><tr><td colSpan={3}>PDV 25 %</td><td className="r">{iznos(uk * 0.25)}</td></tr><tr className="tot"><td colSpan={3}>sveukupno s PDV-om</td><td className="r">{iznos(uk * 1.25)}</td></tr></> : <tr><td colSpan={4} className="small">nije u sustavu PDV-a</td></tr>}
+        </tbody></table>
+      {faze.includes('D') && <p className="small">*Napomena: Izvedbeni projekt nije obvezan, ali je poželjan za investitora jer olakšava budući razvoj gradilišta i komunikaciju između sudionika. Također, količina mapa projekata izvedbenog projekta može se naknadno ugovoriti, njen se broj, kao i sadržaj unutar zasebnih mapa, može smanjiti ili povećati.</p>}
+      <p><b>Raščlanjeni izračun po fazama izrade projektne dokumentacije:</b><br />Brutto cca površina građevine (m2), cca. {d.povrsina} m2</p>
+      <table className="doc-tab"><thead><tr><th /><th>vrsta projekta</th><th className="r">ukupno</th></tr></thead>
+        <tbody>{faze.map((o) => d.stavke.filter((s) => s.faza === o).map((s, i) => <tr key={s.id}><td>{i === 0 ? o : ''}</td><td>{s.opis}</td><td className="r">{iznos(s.iznos)}</td></tr>))}
+          <tr className="tot"><td colSpan={2}>ukupno ({faze.join('+')}) bez PDV-a</td><td className="r">{iznos(uk)}</td></tr></tbody></table>
+      <p>{u.izdaje}</p>
+      <p>Pri izradi računa za idejni i glavni projekt, referentni parametar izračuna jest površina po m2 svih projektiranih građevina na čestici iz idejnog rješenja (zatvoreni i otvoreni dijelovi glavne građevine i ostalih pomoćnih građevina poput garaže i sl.) na način da se dijelovi građevine obračunavaju sljedećim koeficijentima:</p>
+      <ul className="dash"><li>Zatvoreni prostori: koef. 1,00</li><li>Natkriveni prostori (loggia, terasa): koef. 0,50</li><li>Nenatkriveni prostori (balkoni, terase): koef. 0,25</li><li>Nadstrešnica, prolaz: koef. 0,25</li><li>Vanjski bazen: koef. 1,00</li><li>Otvorene površine u terenu se ne obračunavaju (staze i sl.)</li></ul>
+      <p>NAPOMENA:<br />Cijena izrade projekta do 200 m2 brutto površine oblikuje se po paušalnom iznosu, dok se cijena izrade projekta iznad 200 m2 oblikuje izračunom €/m2 površine svih građevina na čestici (u slučaju površinskog povećanja građevine većeg od 15% iznad spomenutih 200 m2, korigirat će se cijena glavnog projekta prema izračunu €/m2).</p>
+      {d.napomena && <p>{d.napomena}</p>}
+      <Footer />
+      <h3 className="pb">IV. Predmet isporuke</h3>
+      <ul>{faze.flatMap((o) => ISPORUKA[o]).map((l) => <li key={l}>{l}</li>)}</ul>
+      <p>Obveza projektanta je ispuniti potrebne obrasce te zatražiti od investitora sve potrebne dokumente koje postaju sastavni dio projektne dokumentacije, dok je obveza investitora prikupljanje dokumentacije i plaćanje svih pristojbi (biljezi, naknade) te troškova vezanih uz dobivanje dozvole.</p>
+      <p>Prema Zakonu, projektant podnosi zahtjev za ishođenje posebnih uvjeta i uvjeta priključenja putem sustava e-dozvole, a investitor na isti način podnosi zahtjev za ishođenje građevinske dozvole te naknadnu prijavu građenja. Podnošenje zahtjeva u sustav e-dozvole za lokacijsku i građevinsku dozvolu može u ime investitora podnijeti i projektant (uz ovjerenu punomoć), uz naknadu prema tabličnom prikazu ove ponude.</p>
+      <h3>V. Rok izrade</h3>
+      <ul>{faze.flatMap((o) => ROK[o]).map((l) => <li key={l}>{l}</li>)}</ul>
+      <h3>VI. Način/dinamika plaćanja</h3>
+      <ul>{faze.map((o) => <li key={o}>Faza {o} – {(d.dinamika[o] || []).map((r) => r.p + '% ' + r.t).join(', ')}</li>)}<li>Računi će se izrađivati za svaku pojedinačnu fazu projekta</li></ul>
+      <h3>VII. Rok valjanosti ponude</h3>
+      <p>Sve eventualne promjene i dopune opsega izvršenja radova na zahtjev Naručitelja i Isporučitelja, rješavat će se pisanom dopunom ponudi.<br />Rok valjanosti ponude iznosi {d.rokValjanosti || 30} dana.<br />Prihvaćanje ponude nalaže izradu i potpis Ugovora između dviju strana, sukladno prihvaćenoj i obostrano usuglašenoj ponudi.</p>
+      <p>S poštovanjem,</p>
+      <div className="doc-potpis"><div>Ivan Petričec, dipl.ing.arh.</div><div>Marko Paliska, mag.ing.arh.</div></div>
+      <Footer />
+    </div>
+  );
+}

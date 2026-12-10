@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { prijava, odjava, naPromjenuKorisnika, prati, spremi, obrisi, uveziPocetno } from './firebase.js';
+import { prijava, odjava, naPromjenuKorisnika, prati, spremi, obrisi } from './firebase.js';
 import { DOZVOLJENI, UREDI } from './config.js';
 import { eur, zbroj, surFaze, fakturiranoFaze, uid, STATUS_IZRADE, STATUS_RATE, SLJEDECI, FAZE, obrociIzDinamike } from './calc.js';
-import seed from './seed.json';
 import seedSuradnici from './suradnici.json';
 import { Suradnici, Suradnik, vazeca } from './Suradnici.jsx';
+import { Ponude, Ponuda } from './Ponude.jsx';
 
 const bez = ({ id, ...x }) => x;
 const spremiProjekt = (p) => spremi('projekti', p.id, bez(p));
@@ -36,6 +36,7 @@ function Ured({ user }) {
   const [projekti, setProjekti] = useState(null);
   const [investitori, setInvestitori] = useState([]);
   const [suradnici, setSuradnici] = useState(null);
+  const [ponude, setPonude] = useState(null);
   const [greska, setGreska] = useState('');
   const [ekran, setEkran] = useState({ s: 'pregled' });
 
@@ -44,13 +45,14 @@ function Ured({ user }) {
     const a = prati('projekti', (l) => setProjekti(l.sort((x, y) => y.broj.split('/')[1] - x.broj.split('/')[1] || parseInt(y.broj) - parseInt(x.broj))), e);
     const b = prati('investitori', (l) => setInvestitori(l.sort((x, y) => x.ime.localeCompare(y.ime, 'hr'))), e);
     const c = prati('suradnici', (l) => setSuradnici(l.sort((x, y) => x.struka.localeCompare(y.struka, 'hr') || x.naziv.localeCompare(y.naziv, 'hr'))), e);
-    return () => { a(); b(); c(); };
+    const d = prati('ponude', (l) => setPonude(l.sort((x, y) => (y.broj.split('/')[1] - x.broj.split('/')[1]) || parseInt(y.broj) - parseInt(x.broj))), e);
+    return () => { a(); b(); c(); d(); };
   }, []);
 
   const invMap = useMemo(() => Object.fromEntries(investitori.map((i) => [i.id, i])), [investitori]);
-  const nav = [['pregled', 'Pregled'], ['projekti', 'Projekti'], ['investitori', 'Investitori'], ['suradnici', 'Suradnici']];
+  const nav = [['pregled', 'Pregled'], ['projekti', 'Projekti'], ['investitori', 'Investitori'], ['suradnici', 'Suradnici'], ['ponude', 'Ponude']];
   const izvoz = () => {
-    const blob = new Blob([JSON.stringify({ datum: new Date().toISOString(), projekti, investitori, suradnici }, null, 1)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ datum: new Date().toISOString(), projekti, investitori, suradnici, ponude }, null, 1)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'ured-kopija-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
   };
 
@@ -71,11 +73,15 @@ function Ured({ user }) {
   else if (ekran.s === 'suradnik') {
     const x = (suradnici || []).find((y) => y.id === ekran.id);
     sadrzaj = x ? <Suradnik x={x} projekti={projekti} otvoriProjekt={(id) => setEkran({ s: 'projekt', id })} natrag={() => setEkran({ s: 'suradnici' })} /> : <p>Suradnik ne postoji.</p>;
+  } else if (ekran.s === 'ponude') sadrzaj = <Ponude ponude={ponude} otvori={(id) => setEkran({ s: 'ponuda', id })} />;
+  else if (ekran.s === 'ponuda') {
+    const po = (ponude || []).find((y) => y.id === ekran.id);
+    sadrzaj = po ? <Ponuda key={po.id} po={po} investitori={investitori} suradnici={suradnici || []} natrag={() => setEkran({ s: 'ponude' })} otvoriProjekt={(id) => setEkran({ s: 'projekt', id })} /> : <p>Učitavanje…</p>;
   } else if (ekran.s === 'novi') sadrzaj = <NoviProjekt investitori={investitori} gotovo={(id) => setEkran({ s: 'projekt', id })} />;
 
   return (
     <div className="app">
-      <header>
+      <header className="noprint">
         <b>Ured</b>
         <nav>{nav.map(([k, l]) => <button key={k} className={ekran.s.startsWith(k.slice(0, -2)) ? 'tab on' : 'tab'} onClick={() => setEkran({ s: k })}>{l}</button>)}</nav>
         <span className="sp" />
@@ -90,13 +96,10 @@ function Ured({ user }) {
 }
 
 function PraznaBaza() {
-  const [stanje, setStanje] = useState('');
   return (
     <div className="card">
       <h2>Baza je prazna</h2>
-      <p>Uvezite {seed.projekti.length} prihvaćenih projekata i {seed.investitori.length} investitora s početnim stanjem naplate iz izdanih računa.</p>
-      <button className="primary" disabled={stanje === 'radi'} onClick={() => { setStanje('radi'); uveziPocetno(seed).then(() => setStanje('ok')).catch((e) => setStanje(e.message)); }}>Uvezi početno stanje</button>
-      {stanje && stanje !== 'radi' && stanje !== 'ok' && <p className="err">{stanje}</p>}
+      <p>Početni projekti su već uvezeni ranije. Ako vidite ovu poruku, a projekti bi trebali postojati, javite se: podaci se mogu vratiti iz sigurnosne kopije.</p>
     </div>
   );
 }
