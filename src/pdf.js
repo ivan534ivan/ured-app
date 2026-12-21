@@ -9,6 +9,7 @@ export function definicijaPdf({ html, ured, uredPodaci, kontakti, potpisi, naslo
   const kont = w.document.createElement('div');
   kont.innerHTML = html;
   kont.querySelectorAll('.noprint, .vrati, .doc-potpis, [hidden]').forEach((e) => e.remove());
+  kont.querySelectorAll('.prijelom').forEach((e) => { e.textContent = 'x'; });
   kont.querySelectorAll('[contenteditable]').forEach((e) => e.removeAttribute('contenteditable'));
   // sitni tekst ispod naslova faze (div-ovi) u odlomke
   const sadrzaj = htmlToPdfmake(kont.innerHTML, { window: w, tableAutoSize: false, removeExtraBlanks: true,
@@ -29,7 +30,14 @@ export function definicijaPdf({ html, ured, uredPodaci, kontakti, potpisi, naslo
     if (st.includes('doc-faza')) n.margin = [10, 0, 0, 9];
     Object.values(n).forEach(obradi);
   };
+  let potpisPrijelom = false;
   obradi(sadrzaj);
+  // prijelom stranice: oznaka (prazan div.prijelom) prebacuje sljedeći dio na novu stranicu
+  const lista = Array.isArray(sadrzaj) ? sadrzaj : [sadrzaj];
+  const jePrijelom = (n) => n && typeof n === 'object' && [].concat(n.style || []).includes('prijelom');
+  for (let i = lista.length - 1; i >= 0; i--) {
+    if (jePrijelom(lista[i])) { const sl = lista.slice(i + 1).find((x) => !jePrijelom(x)); if (sl) sl.pageBreak = 'before'; else potpisPrijelom = true; lista.splice(i, 1); }
+  }
 
   const pecat = potpisi?.[ured === 'Aksilap534' ? 'pecatAksilap' : 'pecatBokalab'];
   const potpisKol = (img, ime) => ({ width: '*', stack: [img ? { image: img, fit: [125, 62], alignment: 'center' } : { text: ' ', margin: [0, 40, 0, 0] }, { text: ime, alignment: 'center' }] });
@@ -60,7 +68,7 @@ export function definicijaPdf({ html, ured, uredPodaci, kontakti, potpisi, naslo
         { columns: [{ width: '*', fontSize: 6.5, color: SIVA, margin: [0, 3, 0, 0], stack: uredPodaci.footer }, { width: 40, text: str + '/' + uk, fontSize: 7, color: SIVA, alignment: 'right', margin: [0, 3, 0, 0] }] }
       ]
     }),
-    content: [...(Array.isArray(sadrzaj) ? sadrzaj : [sadrzaj]), potpisBlok]
+    content: [...lista, potpisPrijelom ? { ...potpisBlok, pageBreak: 'before' } : potpisBlok]
   };
 }
 
