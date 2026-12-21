@@ -93,3 +93,4 @@ ul.dash { list-style: '- '; }
 .pb-off { display: block; margin: 2px auto; border: 1px dashed transparent; background: none; color: #bbb; font-size: 11px; padding: 0 8px; min-height: 0; }
 .dokument:hover .pb-off { color: #8a8a85; border-color: #ddd; } .pb-off:hover { color: #2F5D50 !important; border-color: #2F5D50 !important; }
 .prijelom { border-top: 2px dashed #2F5D50; margin: 14px 0; text-align: center; } .pb-on { margin-top: -12px; background: #fff; color: #2F5D50; border-color: #2F5D50; font-size: 11px; padding: 0 8px; min-height: 0; }
+.btn-file { display: inline-block; border: 1px solid #D6D3CB; border-radius: 6px; padding: 5px 10px; background: #fff; cursor: pointer; }

@@ -329,11 +329,26 @@ function Naplata({ p, s, set, suradnici }) {
 
 const POLJA = [['ime', 'Ime / naziv'], ['vrsta', 'Vrsta'], ['oib', 'OIB'], ['adresa', 'Adresa'], ['kontakt', 'Kontakt osoba'], ['email', 'E-mail'], ['tel', 'Telefon'], ['iban', 'IBAN'], ['napomena', 'Napomena']];
 
+// Uvoz podataka investitora iz JSON datoteke {id: {ime, vrsta, oib, ...}}; prazna polja se dopunjuju, ime se zamjenjuje
+async function uveziInvestitore(file, investitori) {
+  const d = JSON.parse(await file.text());
+  let n = 0;
+  for (const i of investitori) {
+    const x = d[i.id]; if (!x) continue;
+    const novo = { ...i };
+    for (const [k, v] of Object.entries(x)) { if (!v) continue; if (k === 'ime' || k === 'vrsta' || !i[k]) novo[k] = v; else if (k === 'napomena' && !String(i[k]).includes(v)) novo[k] = i[k] + ' ' + v; }
+    const { id, ...r } = novo; await spremi('investitori', i.id, r); n++;
+  }
+  return n;
+}
+
 function Investitori({ investitori, projekti, otvori }) {
   const dodaj = () => { const ime = prompt('Ime investitora:'); if (!ime) return; const id = 'i-' + uid(); spremi('investitori', id, { ime, vrsta: 'Fizička osoba', oib: '', adresa: '', kontakt: '', email: '', tel: '', iban: '', napomena: '' }).then(() => otvori(id)); };
   return (
     <>
-      <div className="row"><h1>Investitori</h1><span className="sp" /><button onClick={dodaj}>+ Novi investitor</button></div>
+      <div className="row"><h1>Investitori</h1><span className="sp" />
+        <label className="btn-file">Uvezi podatke iz datoteke<input type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) uveziInvestitore(f, investitori).then((n) => alert('Dopunjeno investitora: ' + n)).catch((er) => alert('Greška: ' + er.message)); }} /></label>
+        <button onClick={dodaj}>+ Novi investitor</button></div>
       <table><thead><tr><th>Ime</th><th>Vrsta</th><th>Projekti</th><th className="r">Ugovoreno</th></tr></thead>
         <tbody>{investitori.map((i) => { const l = projekti.filter((p) => p.investitorId === i.id); return <tr key={i.id} className="link" onClick={() => otvori(i.id)}><td>{i.ime}</td><td>{i.vrsta}</td><td>{l.map((p) => p.brojProjekta || 'pon. ' + p.broj).join(', ')}</td><td className="r">{eur(l.reduce((a, p) => a + zbroj(p).ugovoreno, 0))}</td></tr>; })}</tbody></table>
     </>
