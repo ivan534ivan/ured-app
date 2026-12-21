@@ -26,14 +26,14 @@ export function definicijaPdf({ html, ured, uredPodaci, kontakti, potpisi, naslo
     }
     const st = [].concat(n.style || []);
     if (st.includes('ind')) n.margin = [14, 0, 0, 1];
-    if (st.includes('doc-faza')) n.margin = [10, 0, 0, 4];
+    if (st.includes('doc-faza')) n.margin = [10, 0, 0, 9];
     Object.values(n).forEach(obradi);
   };
   obradi(sadrzaj);
 
   const pecat = potpisi?.[ured === 'Aksilap534' ? 'pecatAksilap' : 'pecatBokalab'];
-  const potpisKol = (img, ime) => ({ width: '*', stack: [img ? { image: img, fit: [150, 60], alignment: 'center' } : { text: ' ', margin: [0, 40, 0, 0] }, { text: ime, alignment: 'center' }] });
-  const potpisBlok = { unbreakable: true, margin: [0, 16, 0, 0], columns: [potpisKol(potpisi?.ivan, 'Ivan Petričec, dipl.ing.arh.'), { width: 120, stack: pecat ? [{ image: pecat, fit: [110, 75], alignment: 'center' }] : [] }, potpisKol(potpisi?.marko, 'Marko Paliska, mag.ing.arh.')] };
+  const potpisKol = (img, ime) => ({ width: '*', stack: [img ? { image: img, fit: [125, 62], alignment: 'center' } : { text: ' ', margin: [0, 40, 0, 0] }, { text: ime, alignment: 'center' }] });
+  const potpisBlok = { unbreakable: true, margin: [0, 16, 0, 0], columns: [potpisKol(potpisi?.ivan, 'Ivan Petričec, dipl.ing.arh.'), { width: 120, stack: pecat ? [{ image: pecat, fit: [88, 48], alignment: 'center' }] : [] }, potpisKol(potpisi?.marko, 'Marko Paliska, mag.ing.arh.')] };
 
   const logo = ured === 'Aksilap534'
     ? { text: [{ text: 'aksilap' }, { text: '534', bold: true }, { text: ' d.o.o.' }], fontSize: 18 }
@@ -44,7 +44,7 @@ export function definicijaPdf({ html, ured, uredPodaci, kontakti, potpisi, naslo
     pageSize: 'A4',
     pageMargins: [50, 88, 50, 62],
     defaultStyle: { font: 'Roboto', fontSize: 9.5, lineHeight: 1.2 },
-    styles: { r: { alignment: 'right' }, small: { fontSize: 8 }, tot: { bold: true }, 'doc-title': { fontSize: 13, bold: true }, ind: { marginLeft: 14 }, 'doc-faza': { marginLeft: 10, marginBottom: 3 } },
+    styles: { r: { alignment: 'right' }, small: { fontSize: 8 }, tot: { bold: true }, 'doc-title': { fontSize: 13, bold: true }, ind: { marginLeft: 14 }, 'doc-faza': { marginLeft: 10, marginBottom: 3 }, opcija: { color: '#8a8a8a' } },
     header: () => ({
       margin: [50, 30, 50, 0],
       stack: [
