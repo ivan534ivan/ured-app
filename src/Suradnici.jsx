@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { spremi, obrisi } from './firebase.js';
 import { eur, uid } from './calc.js';
+import tvrtke from './suradnici-tvrtke.json';
+
+const POLJA_T = ['tvrtka', 'oib', 'adresa', 'projektanti'];
 
 const STRUKE = ['Statika', 'Elektro', 'Strojarstvo', 'ViK', 'Bazen', 'Geodezija', 'Ostalo'];
 const danas = () => new Date().toISOString().slice(0, 10);
@@ -32,6 +35,8 @@ export function Suradnici({ suradnici, seed, otvori }) {
       <div className="row"><h1>Suradnici</h1><span className="sp" />
         <select value={struka} onChange={(e) => setStruka(e.target.value)}><option value="">Sve struke</option>{struke.map((s) => <option key={s}>{s}</option>)}</select>
         <button onClick={dodaj}>+ Novi suradnik</button></div>
+      {(() => { const dop = suradnici.filter((x) => tvrtke[x.id] && POLJA_T.some((k) => !x[k] && tvrtke[x.id][k])); return dop.length > 0 && (
+        <p className="small">Podaci tvrtki (OIB, adresa, projektanti) pronađeni u projektima za {dop.length} suradnika. <button onClick={() => Promise.all(dop.map((x) => { const t = tvrtke[x.id]; const n = {}; POLJA_T.forEach((k) => { if (!x[k] && t[k]) n[k] = t[k]; }); return spremi('suradnici', x.id, bez({ ...x, ...n })); }))}>Dopuni podatke tvrtki</button> Postojeći upisi se ne mijenjaju.</p>); })()}
       <p className="muted small">Važeće jedinične cijene za glavni projekt. Starije cijene i datumi važenja su na stranici suradnika.</p>
       <table><thead><tr><th>Struka</th><th>Suradnik</th><th>PDV</th><th className="r">GP paušal</th><th className="r">GP €/m²</th><th className="r">Troškovnik</th><th>Vrijedi od</th><th>Napomena</th></tr></thead>
         <tbody>{lst.map((x) => { const c = vazeca(x) || {}; const prvi = x.struka !== prev; prev = x.struka; return (
@@ -61,6 +66,14 @@ export function Suradnik({ x, natrag, projekti = [], otvoriProjekt }) {
         <label><span>Kontakt</span><input value={d.kontakt || ''} onChange={(e) => setD({ ...d, kontakt: e.target.value })} /></label>
         <label><span>Napomena</span><input value={d.napomena || ''} onChange={(e) => setD({ ...d, napomena: e.target.value })} /></label>
       </div>
+      <details className="card form" open={!!(d.tvrtka || d.oib)}>
+        <summary><b>Podaci tvrtke i projektanti</b> {d.tvrtka ? <span className="muted small">· {d.tvrtka}{d.oib ? ', OIB ' + d.oib : ''}</span> : <span className="muted small">· nije upisano</span>}</summary>
+        <label><span>Tvrtka / ured</span><input value={d.tvrtka || ''} onChange={(e) => setD({ ...d, tvrtka: e.target.value })} /></label>
+        <label><span>OIB</span><input value={d.oib || ''} onChange={(e) => setD({ ...d, oib: e.target.value })} /></label>
+        <label><span>Adresa</span><input value={d.adresa || ''} onChange={(e) => setD({ ...d, adresa: e.target.value })} /></label>
+        <label><span>Projektanti (jedan po retku, s brojem ovlaštenja)</span><textarea rows={4} value={d.projektanti || ''} onChange={(e) => setD({ ...d, projektanti: e.target.value })} /></label>
+        <p className="muted small">Izmjene spremite gumbom Spremi ispod cijena.</p>
+      </details>
       <div className="row"><h3>Jedinične cijene</h3><span className="sp" /><button onClick={novaCijena}>+ Nova cijena od datuma</button></div>
       <table><thead><tr><th>Vrijedi od</th><th className="r">GP paušal (€)</th><th className="r">GP €/m²</th><th className="r">Troškovnik (€)</th><th>Napomena</th><th /></tr></thead>
         <tbody>{sortCijene(d.cijene).map((c) => (
