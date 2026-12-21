@@ -1,13 +1,80 @@
 {
- "s-statika-sasa-petrlic": {"tvrtka": "Ured ovlaštenog inženjera građevinarstva Saša Petrlić", "oib": "00954760464", "adresa": "Perjavica 54, 10090 Zagreb", "projektanti": "Saša Petrlić, dipl.ing.građ. / G 4165\nIva Ivančić Putica, mag.ing.aedif. / G 7971 (suradnica)\nJelena Bunčuga, dipl.ing.aedif. (suradnica)"},
- "s-statika-bottom-up-natasa-novakovic": {"tvrtka": "Bottom Up d.o.o.", "oib": "51319537109", "adresa": "Vrhovčev vijenac 77, 10000 Zagreb", "projektanti": "Nataša Novaković, mag.ing.aedif. / G 5192 (direktorica)"},
- "s-elektro-mep-elektroprojekt": {"tvrtka": "MEP projekt d.o.o.", "oib": "34359938178", "adresa": "Jurja Dobrile 8, 51000 Pazin", "projektanti": "Đanluka Gržina, mag.ing.el. / E 2604\nAndrea Drndić, mag.ing.el. (suradnica)"},
- "s-elektro-valter-brnobic": {"tvrtka": "Ured ovlaštenog inženjera elektrotehnike Valter Brnobić", "oib": "44783438935", "adresa": "Bruno Valenti 53, 52440 Poreč", "projektanti": "Valter Brnobić, mag.ing.el. / E 2429"},
- "s-elektro-patrik-teskac": {"tvrtka": "ELTECH PROJEKT d.o.o.", "oib": "46821888171", "adresa": "Stojšići 40 A, 52333 Krbune", "projektanti": "Patrik Teskač, mag.ing.el. / E 3769"},
- "s-elektro-sedo-mare": {"tvrtka": "Sedo Mare d.o.o.", "oib": "82878442058", "adresa": "Zrinsko-Frankopanska 1/3, 21300 Makarska", "projektanti": "Mladen Tomić, dipl.ing.el. / E 2425"},
- "s-strojarstvo-mep-strojarstvo": {"tvrtka": "MEP projekt d.o.o.", "oib": "34359938178", "adresa": "Jurja Dobrile 8, 51000 Pazin", "projektanti": "Toni Lakošeljac, dipl.ing.stroj. / S 1826\nTeo Gubić, mag.ing.mech. (suradnik)"},
- "s-strojarstvo-one-project-kruno-brkinjac": {"tvrtka": "One Project d.o.o.", "oib": "66546696055", "adresa": "Jordanovac 80, 10000 Zagreb", "projektanti": "Krunoslav Brkinjač, dipl.ing.stroj. / S 1837 (direktor)"},
- "s-strojarstvo-damir-beletic": {"tvrtka": "Ured ovlaštenog inženjera strojarstva Damir Beletić", "oib": "08928349334", "adresa": "Jadranska 19, 52470 Umag", "projektanti": "Damir Beletić, mag.ing.mech. / S 1708"},
- "s-bazen-mep-strojarstvo": {"tvrtka": "MEP projekt d.o.o.", "oib": "34359938178", "adresa": "Jurja Dobrile 8, 51000 Pazin", "projektanti": "Toni Lakošeljac, dipl.ing.stroj. / S 1826"},
- "s-bazen-damir-beletic": {"tvrtka": "Ured ovlaštenog inženjera strojarstva Damir Beletić", "oib": "08928349334", "adresa": "Jadranska 19, 52470 Umag", "projektanti": "Damir Beletić, mag.ing.mech. / S 1708"}
+ "s-statika-sasa-petrlic": {
+  "tvrtka": "Ured ovlaštenog inženjera građevinarstva Saša Petrlić",
+  "oib": "00954760464",
+  "adresa": "Perjavica 54, 10090 Zagreb",
+  "projektanti": "Saša Petrlić, dipl.ing.građ. / G 4165\nIva Ivančić Putica, mag.ing.aedif. / G 7971 (suradnica)\nJelena Bunčuga, dipl.ing.aedif. (suradnica)"
+ },
+ "s-statika-bottom-up-natasa-novakovic": {
+  "tvrtka": "Bottom Up d.o.o.",
+  "oib": "51319537109",
+  "adresa": "Vrhovčev vijenac 77, 10000 Zagreb",
+  "projektanti": "Nataša Novaković, mag.ing.aedif. / G 5192 (direktorica)"
+ },
+ "s-elektro-mep-elektroprojekt": {
+  "tvrtka": "MEP projekt d.o.o.",
+  "oib": "34359938178",
+  "adresa": "Jurja Dobrile 8, 51000 Pazin",
+  "projektanti": "Đanluka Gržina, mag.ing.el. / E 2604\nAndrea Drndić, mag.ing.el. (suradnica)"
+ },
+ "s-elektro-valter-brnobic": {
+  "tvrtka": "Ured ovlaštenog inženjera elektrotehnike Valter Brnobić",
+  "oib": "44783438935",
+  "adresa": "Bruno Valenti 53, 52440 Poreč",
+  "projektanti": "Valter Brnobić, mag.ing.el. / E 2429"
+ },
+ "s-elektro-patrik-teskac": {
+  "tvrtka": "ELTECH PROJEKT d.o.o.",
+  "oib": "46821888171",
+  "adresa": "Stojšići 40 A, 52333 Krbune",
+  "projektanti": "Patrik Teskač, mag.ing.el. / E 3769"
+ },
+ "s-elektro-sedo-mare": {
+  "tvrtka": "Sedo Mare d.o.o.",
+  "oib": "82878442058",
+  "adresa": "Zrinsko-Frankopanska 1/3, 21300 Makarska",
+  "projektanti": "Mladen Tomić, dipl.ing.el. / E 2425"
+ },
+ "s-strojarstvo-mep-strojarstvo": {
+  "tvrtka": "MEP projekt d.o.o.",
+  "oib": "34359938178",
+  "adresa": "Jurja Dobrile 8, 51000 Pazin",
+  "projektanti": "Toni Lakošeljac, dipl.ing.stroj. / S 1826\nTeo Gubić, mag.ing.mech. (suradnik)"
+ },
+ "s-strojarstvo-one-project-kruno-brkinjac": {
+  "tvrtka": "One Project d.o.o.",
+  "oib": "66546696055",
+  "adresa": "Jordanovac 80, 10000 Zagreb",
+  "projektanti": "Krunoslav Brkinjač, dipl.ing.stroj. / S 1837 (direktor)"
+ },
+ "s-strojarstvo-damir-beletic": {
+  "tvrtka": "Ured ovlaštenog inženjera strojarstva Damir Beletić",
+  "oib": "08928349334",
+  "adresa": "Jadranska 19, 52470 Umag",
+  "projektanti": "Damir Beletić, mag.ing.mech. / S 1708"
+ },
+ "s-bazen-mep-strojarstvo": {
+  "tvrtka": "MEP projekt d.o.o.",
+  "oib": "34359938178",
+  "adresa": "Jurja Dobrile 8, 51000 Pazin",
+  "projektanti": "Toni Lakošeljac, dipl.ing.stroj. / S 1826"
+ },
+ "s-bazen-damir-beletic": {
+  "tvrtka": "Ured ovlaštenog inženjera strojarstva Damir Beletić",
+  "oib": "08928349334",
+  "adresa": "Jadranska 19, 52470 Umag",
+  "projektanti": "Damir Beletić, mag.ing.mech. / S 1708"
+ },
+ "s-elektro-opting": {
+  "tvrtka": "OPTING d.o.o.",
+  "oib": "13082356607",
+  "adresa": "Ulica Milana Zjalića 3A, Samobor",
+  "projektanti": ""
+ },
+ "s-vik-instaling-lea-malic": {
+  "tvrtka": "INSTALING, obrt za usluge, vl. Leonóra Lenke Malić",
+  "oib": "",
+  "adresa": "Kraljice Jelene 8, Zagreb",
+  "projektanti": "Leonora Lenke Malić, dipl.ing.aedif."
+ }
 }
