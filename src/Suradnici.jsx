@@ -35,8 +35,10 @@ export function Suradnici({ suradnici, seed, otvori }) {
       <div className="row"><h1>Suradnici</h1><span className="sp" />
         <select value={struka} onChange={(e) => setStruka(e.target.value)}><option value="">Sve struke</option>{struke.map((s) => <option key={s}>{s}</option>)}</select>
         <button onClick={dodaj}>+ Novi suradnik</button></div>
-      {(() => { const dop = suradnici.filter((x) => tvrtke[x.id] && POLJA_T.some((k) => !x[k] && tvrtke[x.id][k])); return dop.length > 0 && (
-        <p className="small">Podaci tvrtki (OIB, adresa, projektanti) pronađeni u projektima za {dop.length} suradnika. <button onClick={() => Promise.all(dop.map((x) => { const t = tvrtke[x.id]; const n = {}; POLJA_T.forEach((k) => { if (!x[k] && t[k]) n[k] = t[k]; }); return spremi('suradnici', x.id, bez({ ...x, ...n })); }))}>Dopuni podatke tvrtki</button> Postojeći upisi se ne mijenjaju.</p>); })()}
+      {(() => { const stari = Object.fromEntries(seed.map((y) => [y.id, y.naziv]));
+        const noviNaziv = (x) => tvrtke[x.id]?.naziv && x.naziv === stari[x.id] && x.naziv !== tvrtke[x.id].naziv;
+        const dop = suradnici.filter((x) => tvrtke[x.id] && (noviNaziv(x) || POLJA_T.some((k) => !x[k] && tvrtke[x.id][k]))); return dop.length > 0 && (
+        <p className="small">Pronađeni su podaci tvrtki (OIB, adresa, projektanti) i usklađeni nazivi „Firma – projektant” za {dop.length} suradnika. <button onClick={() => Promise.all(dop.map((x) => { const t = tvrtke[x.id]; const n = noviNaziv(x) ? { naziv: t.naziv } : {}; POLJA_T.forEach((k) => { if (!x[k] && t[k]) n[k] = t[k]; }); return spremi('suradnici', x.id, bez({ ...x, ...n })); }))}>Dopuni podatke tvrtki</button> Ručno upisani podaci i nazivi koje ste mijenjali ostaju kakvi jesu.</p>); })()}
       <p className="muted small">Važeće jedinične cijene za glavni projekt. Starije cijene i datumi važenja su na stranici suradnika.</p>
       <table><thead><tr><th>Struka</th><th>Suradnik</th><th>PDV</th><th className="r">GP paušal</th><th className="r">GP €/m²</th><th className="r">Troškovnik</th><th>Vrijedi od</th><th>Napomena</th></tr></thead>
         <tbody>{lst.map((x) => { const c = vazeca(x) || {}; const prvi = x.struka !== prev; prev = x.struka; return (
