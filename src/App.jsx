@@ -3,7 +3,7 @@ import { prijava, odjava, naPromjenuKorisnika, prati, pratiDokument, spremi, obr
 import { Postavke } from './Postavke.jsx';
 import { DOZVOLJENI, UREDI } from './config.js';
 import { brojP, oznakaP, sortProjekti, sljedeciBrojProjekta, eur, zbroj, surFaze, fakturiranoFaze, uid, STATUS_IZRADE, STATUS_RATE, SLJEDECI, FAZE, obrociIzDinamike } from './calc.js';
-import seedSuradnici from './suradnici.json';
+const seedSuradnici = []; // jednokratni uvoz obavljen 2026-12-21
 import { Suradnici, Suradnik, vazeca } from './Suradnici.jsx';
 import { Ponude, Ponuda } from './Ponude.jsx';
 
