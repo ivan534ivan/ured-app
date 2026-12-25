@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { spremi, obrisi } from './firebase.js';
 import { uid, FAZE } from './calc.js';
-import { STAVKE, novaPonuda } from './Ponude.jsx';
-import { PROGRAM, OBLIKOVANJE, FAZE_OPIS, KOEF, VRSTA_NAZIV, PAUSAL_DO, RASPON, novaAnaliza, sobeAnalize, obracun, faktorCijene, skalirajStavku, upozorenja, projektniZadatak } from './analiza-podaci.js';
+import { STAVKE, NIJE_OBUHVACENO, novaPonuda } from './Ponude.jsx';
+import { NAMJENE, PAKETI, KVALITETA, DODACI, dopuni, aktivniDodaci, postotakCijene, PROGRAM, OBLIKOVANJE, FAZE_OPIS, KOEF, VRSTA_NAZIV, PAUSAL_DO, RASPON, novaAnaliza, sobeAnalize, obracun, faktorCijene, skalirajStavku, upozorenja, projektniZadatak } from './analiza-podaci.js';
 
 const bez = ({ id, ...x }) => x;
 const br = (x, d = 0) => (+x || 0).toLocaleString('hr-HR', { maximumFractionDigits: d });
@@ -15,7 +15,7 @@ const stavkePonude = (a, f) => a.faze.flatMap((o) => STAVKE[o].map(([opis, iz, s
 
 function izracun(a) {
   const o = obracun(sobeAnalize(a), a.par);
-  const f = faktorCijene(o.obracunska, a.par);
+  const f = faktorCijene(o.obracunska, postotakCijene(a));
   const stavke = stavkePonude(a, f);
   const faze = Object.fromEntries(Object.keys(STAVKE).map((x) => [x, STAVKE[x].reduce((s, [opis, iz]) => s + skalirajStavku(opis, iz, f), 0)]));
   return { o, f, faze, cijena: stavke.reduce((s, x) => s + x.iznos, 0), gradnja: o.bruto * (+a.par.cijenaM2 || 0) };
@@ -31,7 +31,7 @@ export function Analize({ analize, ponude, invMap, otvori }) {
       <p className="muted">Popis želja investitora s okvirnom cijenom. Iz analize nastaje ponuda, a prihvaćena ponuda prenosi je u projekt kao projektni zadatak.</p>
       {analize.length === 0 ? <p className="muted">Još nema analiza.</p> :
         <table><thead><tr><th>Investitor</th><th className="hm">Lokacija</th><th className="hm">Datum</th><th className="r">Površina</th><th className="r">Okvirna cijena</th><th>Ponuda</th></tr></thead>
-          <tbody>{analize.map((a) => { const r = izracun(a); const po = (ponude || []).find((p) => p.id === a.ponudaId); return (
+          <tbody>{analize.map(dopuni).map((a) => { const r = izracun(a); const po = (ponude || []).find((p) => p.id === a.ponudaId); return (
             <tr key={a.id} className="link" onClick={() => otvori(a.id)}><td><b>{invMap[a.investitorId]?.ime || a.ime || 'Bez imena'}</b></td><td className="hm">{a.lokacija || '—'}</td><td className="hm">{hrDatum(a.datum)}</td><td className="r">{br(r.o.obracunska)} m²</td><td className="r">{e(r.cijena)}</td>
               <td>{po ? <span className={'pill p-' + po.status}>{po.broj}</span> : <span className="muted small">nije izrađena</span>}</td></tr>); })}</tbody></table>}
     </>
@@ -41,7 +41,8 @@ export function Analize({ analize, ponude, invMap, otvori }) {
 // ---------- jedna analiza ----------
 const KORACI = [['osnovno', 'Investitor'], ['program', 'Prostorije'], ['oblik', 'Oblikovanje'], ['cijena', 'Faze i cijena'], ['pregled', 'Pregled']];
 
-export function Analiza({ a, investitori, ponude, natrag, otvoriPonudu, otvoriProjekt }) {
+export function Analiza({ a: zapis, investitori, ponude, natrag, otvoriPonudu, otvoriProjekt }) {
+  const a = dopuni(zapis);
   const [d, setD] = useState(a);
   const [korak, setKorak] = useState('osnovno');
   const [stanje, setStanje] = useState('');
@@ -60,7 +61,7 @@ export function Analiza({ a, investitori, ponude, natrag, otvoriPonudu, otvoriPr
 
   const izAnalize = () => ({
     analizaId: a.id, investitorId: d.investitorId, narucitelj: ime, adresa: inv?.adresa || '', mob: inv?.tel || d.mob, mail: inv?.email || d.mail,
-    cestice: d.cestice, ko: d.ko, lokacija: d.lokacija, povrsina: Math.round(r.o.gradjevina), bazeni: r.o.bazen ? [{ povrsina: Math.round(r.o.bazen) }] : [],
+    gradjevina: NAMJENE[d.namjena][1], cestice: d.cestice, ko: d.ko, lokacija: d.lokacija, povrsina: Math.round(r.o.gradjevina), bazeni: r.o.bazen ? [{ povrsina: Math.round(r.o.bazen) }] : [],
     faze: d.faze, stavke: stavkePonude(d, r.f), projektniZadatak: projektniZadatak(d, a.id)
   });
   const napravi = async (ured) => {
@@ -140,6 +141,7 @@ function Sazetak({ d, r }) {
         <h3>Procjena gradnje</h3>
         <div><b>oko {e(na(r.gradnja, 1000))}</b></div>
         <div className="muted small">{br(o.bruto)} m² × {br(d.par.cijenaM2)} €/m², bez PDV-a, uređenja okoliša, bazena i terasa</div>
+        {r.gradnja > 0 && d.faze.length > 0 && <div className="small udio">Projekt je oko <b>{br(r.cijena / r.gradnja * 100, 1)} %</b> vrijednosti gradnje.</div>}
       </div>
       {up.length > 0 && <div className="card paziti"><b>Razjasniti s investitorom</b><ul>{up.map((t) => <li key={t}>{t}</li>)}</ul></div>}
     </aside>
@@ -147,6 +149,10 @@ function Sazetak({ d, r }) {
 }
 
 function Polje({ l, k, d, set, ...x }) { return <label><span>{l}</span><input value={d[k] || ''} onChange={(ev) => set((y) => (y[k] = ev.target.value))} {...x} /></label>; }
+
+function Odabir({ l, k, d, set, op }) {
+  return <div className="polje"><span>{l}</span><span className="seg" role="group" aria-label={l}>{op.map(([v, t]) => <button key={v} className={'cip' + (d[k] === v ? ' da' : '')} aria-pressed={d[k] === v} onClick={() => set((y) => (y[k] = v))}>{t}</button>)}</span></div>;
+}
 
 function Osnovno({ d, set, investitori, inv }) {
   return (
@@ -159,6 +165,14 @@ function Osnovno({ d, set, investitori, inv }) {
         <Polje l="Čestica (k.č.)" k="cestice" d={d} set={set} />
         <Polje l="Katastarska općina (k.o.)" k="ko" d={d} set={set} />
         <Polje l="Površina parcele (m²)" k="parcela" d={d} set={set} type="number" />
+      </div>
+      <h2>Što se gradi</h2>
+      <div className="card form">
+        <Odabir l="Vrsta građevine" k="namjena" d={d} set={set} op={Object.entries(NAMJENE).map(([k, [l]]) => [k, l])} />
+        <Odabir l="Vrsta zahvata" k="zahvat" d={d} set={set} op={[['nova', 'Nova gradnja'], ['rekonstrukcija', 'Rekonstrukcija']]} />
+        <Odabir l="Zaštićeno područje" k="zasticeno" d={d} set={set} op={[['ne', 'Ne'], ['da', 'Da'], ['nepoznato', 'Ne znamo']]} />
+        <Polje l="Kada treba dokumentacija" k="rok" d={d} set={set} placeholder="npr. do ljeta 2027." />
+        <Odabir l="Je li rok hitan" k="hitno" d={d} set={set} op={[['ne', 'Ne'], ['da', 'Da']]} />
       </div>
       <h2>Kako će se kuća koristiti</h2>
       <div className="card form">
@@ -226,10 +240,15 @@ function Oblik({ d, set }) {
 
 function Cijena({ d, set, r }) {
   const par = (k, l) => <label><span>{l}</span><input type="number" value={d.par[k]} onChange={(ev) => set((x) => (x.par[k] = ev.target.value))} /></label>;
+  const dod = aktivniDodaci(d);
+  const post = postotakCijene(d);
   const preko = r.o.obracunska > PAUSAL_DO;
   return (
     <>
-      <h2>Što je uključeno u projekt</h2>
+      <h2>Koliko projekta investitoru treba</h2>
+      <div className="paketi">{PAKETI.map(([l, f, opis]) => { const on = f.join() === d.faze.join(); return (
+        <button key={l} className={'paket' + (on ? ' on' : '')} aria-pressed={on} onClick={() => set((x) => (x.faze = [...f]))}><b>{l}</b><span className="muted small">{opis}</span><span className="pk">{e(f.reduce((s, o) => s + r.faze[o], 0))}</span><span className="muted small">faze {f.join(' + ')}</span></button>); })}</div>
+      <h3>Faze po izboru</h3>
       {Object.keys(STAVKE).map((o) => (
         <label key={o} className={'card faza' + (d.faze.includes(o) ? '' : ' off')}>
           <input type="checkbox" checked={d.faze.includes(o)} onChange={() => set((x) => (x.faze = x.faze.includes(o) ? x.faze.filter((f) => f !== o) : [...x.faze, o].sort()))} />
@@ -237,14 +256,19 @@ function Cijena({ d, set, r }) {
           <b className="r">{e(r.faze[o])}</b>
         </label>))}
       <div className="card row"><b>Zbroj odabranih faza</b><span className="sp" /><b>{e(r.cijena)}</b></div>
+      <details className="card"><summary>Što nije uključeno u cijenu</summary><ul>{NIJE_OBUHVACENO.map((t) => <li key={t}>{t}</li>)}</ul></details>
+      <h2>Očekivana kvaliteta gradnje</h2>
+      <p className="muted">Služi samo za procjenu gradnje i ne mijenja cijenu projekta.</p>
+      <div className="paketi tri">{KVALITETA.map(([l, c, opis]) => { const on = +d.par.cijenaM2 === c; return <button key={l} className={'paket' + (on ? ' on' : '')} aria-pressed={on} onClick={() => set((x) => (x.par.cijenaM2 = c))}><b>{l}</b><span className="muted small">{opis}</span><span className="pk">{br(c)} €/m²</span></button>; })}</div>
       <h2>Kako se računa</h2>
       <div className="card">
         <p>Prikazani raspon ide od 10 % ispod do 15 % iznad zbroja faza, a u ponudu se prenosi točan zbroj.</p>
         <p>Polazi se od cijena u predlošku ponude za {PAUSAL_DO} m². Do {PAUSAL_DO} m² cijena je paušalna, a iznad toga raste s površinom, kako piše i u vašim ponudama.</p>
         <p><b>{preko ? 'Obračunska površina je ' + br(r.o.obracunska) + ' m², pa se cijene množe s ' + br(r.o.obracunska / PAUSAL_DO, 2) + '.' : 'Obračunska površina je ' + br(r.o.obracunska) + ' m², pa vrijedi paušal.'}</b> Naknade za podnošenje zahtjeva ne rastu s površinom.</p>
+        {(dod.length > 0 || post !== 0) && <p>Povećanje zbog okolnosti: <b>{br(post, 1)} %</b>{dod.length > 0 && ' (' + dod.map((k) => DODACI[k].toLowerCase() + ' ' + (+d.par[k] || 0) + ' %').join(', ') + ')'}.</p>}
         <details><summary>Promijeni pretpostavke</summary>
-          <div className="form">{par('komunikacije', 'Hodnici i stubište (%)')}{par('zidovi', 'Debljina zidova (%)')}{par('cijenaM2', 'Cijena gradnje (€/m²)')}{par('korekcija', 'Korekcija cijene projekta (%)')}</div>
-          <p className="muted small">Korekcija služi za složenost: strm teren, zaštićena zona, pregradnja, tipska kuća. Može biti i negativna.</p>
+          <div className="form">{par('komunikacije', 'Hodnici i stubište (%)')}{par('zidovi', 'Debljina zidova (%)')}{par('cijenaM2', 'Cijena gradnje (€/m²)')}{Object.entries(DODACI).map(([k, l]) => <span key={k}>{par(k, l + ' (+ %)')}</span>)}{par('korekcija', 'Ostala korekcija cijene (%)')}</div>
+          <p className="muted small">Postoci za rekonstrukciju, zaštićeno područje i hitnost primjenjuju se samo ako su označeni u prvom koraku. Ostala korekcija služi npr. za strm teren i može biti negativna.</p>
         </details>
       </div>
     </>
@@ -261,7 +285,7 @@ export function Zadatak({ z, ostvareno, naOstvareno }) {
   const grupe = [...new Set(z.sobe.map((s) => s.grupa))];
   return (
     <>
-      {(z.ukucana || z.zelje) && <p>{z.ukucana && <><b>Ukućani:</b> {z.ukucana}<br /></>}{z.zelje && <><b>Želje:</b> {z.zelje}</>}</p>}
+      {(z.osnovno || z.ukucana || z.zelje) && <p>{z.osnovno && <><b>Zahvat:</b> {z.osnovno}<br /></>}{z.ukucana && <><b>Ukućani:</b> {z.ukucana}<br /></>}{z.zelje && <><b>Želje:</b> {z.zelje}</>}</p>}
       <table className="prog"><thead><tr><th>Prostorija</th><th className="r">Kom</th><th className="r">Planirano</th>{naOstvareno && <th className="r">Ostvareno</th>}</tr></thead>
         <tbody>{grupe.map((g) => [<tr key={g} className="grp"><td colSpan={naOstvareno ? 4 : 3}><b>{g}</b></td></tr>, ...z.sobe.filter((s) => s.grupa === g).map((s) => (
           <tr key={s.id}><td>{s.naziv}{s.nap && <div className="muted small">{s.nap}</div>}</td><td className="r">{s.kom}</td><td className="r">{m2(s.kom * s.m2)}</td>

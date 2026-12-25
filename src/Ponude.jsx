@@ -62,7 +62,7 @@ export const STAVKE = {
   D: [['IZV.PR. / arhitektonski projekt', 1400, ''], ['IZV.PR. / projekt konstrukcije i armature', 1400, 'Statika']],
   E: [['troškovnici arhitektura', 700, ''], ['troškovnici stroj + elektro + vio', 300, '']]
 };
-const NIJE_OBUHVACENO = ['geomehanički elaborat', 'geodetski postupci (geod. podaci za projekt, iskolčenje, upis zgrade...)', 'projekt interijera', 'projekt hortikulture', 'stručni nadzor građenja / projektni nadzor', 'elaborat zaštite od požara', 'kontrolno izvješće (revizija) glavnog i izvedbenog projekta', 'elaborat etažiranja', 'energetski certifikat', 'profesionalne realistične 3D vizualizacije', 'projekt zaštite građevinske jame', 'projektiranje smart home (KNX) instalacije', 'projekt sustava alternativnih izvora energije (solarni paneli...), ovisno o kW'];
+export const NIJE_OBUHVACENO = ['geomehanički elaborat', 'geodetski postupci (geod. podaci za projekt, iskolčenje, upis zgrade...)', 'projekt interijera', 'projekt hortikulture', 'stručni nadzor građenja / projektni nadzor', 'elaborat zaštite od požara', 'kontrolno izvješće (revizija) glavnog i izvedbenog projekta', 'elaborat etažiranja', 'energetski certifikat', 'profesionalne realistične 3D vizualizacije', 'projekt zaštite građevinske jame', 'projektiranje smart home (KNX) instalacije', 'projekt sustava alternativnih izvora energije (solarni paneli...), ovisno o kW'];
 
 const MJESECI = ['siječnja', 'veljače', 'ožujka', 'travnja', 'svibnja', 'lipnja', 'srpnja', 'kolovoza', 'rujna', 'listopada', 'studenog', 'prosinca'];
 const datumTekst = (d) => { if (!d) return ''; const [y, m, dd] = d.split('-'); return +dd + '. ' + MJESECI[+m - 1] + ' ' + y + '. godine'; };

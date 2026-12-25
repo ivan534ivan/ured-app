@@ -72,12 +72,25 @@ export const FAZE_OPIS = {
   E: 'Popis svih radova s količinama. S njim od izvođača tražite usporedive ponude.'
 };
 
-export const PAR = { komunikacije: 20, zidovi: 15, cijenaM2: 1500, korekcija: 0 };
+export const NAMJENE = { obiteljska: ['Obiteljska kuća', 'obiteljske kuće (stambene namjene)'], odmor: ['Kuća za odmor', 'kuće za odmor'], dvojna: ['Zgrada do dva stana', 'stambene zgrade s najviše dva stana'] };
+// Paketi su brzi odabir faza ponude
+export const PAKETI = [
+  ['Do dozvole', ['A', 'B'], 'Rješenje kuće i projekt za građevinsku dozvolu. Glavni projekt ugovara se poslije.'],
+  ['Osnovni', ['A', 'B', 'C'], 'Sve što zakon traži do prijave gradilišta.'],
+  ['Prošireni', ['A', 'B', 'C', 'E'], 'Osnovni paket i troškovnici za usporedbu izvođača.'],
+  ['Cjeloviti', ['A', 'B', 'C', 'D', 'E'], 'I detaljni nacrti po kojima se gradi.']
+];
+// Cijena gradnje €/m²: raspon 1400-1600 iz tablice ureda (2024.)
+export const KVALITETA = [['Niža', 1400, 'jednostavnija izvedba'], ['Srednja', 1500, 'vrijednost iz tablice ureda'], ['Viša', 1600, 'bolji materijali i oprema']];
+// Okolnosti koje mogu povećati cijenu projekta; postotke određuje ured
+export const DODACI = { rekonstrukcija: 'Rekonstrukcija postojeće kuće', zasticeno: 'Zaštićeno područje', hitno: 'Hitan rok' };
+export const PAR = { komunikacije: 20, zidovi: 15, cijenaM2: 1500, korekcija: 0, rekonstrukcija: 0, zasticeno: 0, hitno: 0 };
 export const PAUSAL_DO = 200;    // m², iz teksta ponude: do 200 m² paušal, iznad toga €/m²
 export const RASPON = [0.9, 1.15]; // raspon okvirne cijene
 
 const n = (x) => +String(x ?? '').replace(',', '.') || 0;
 export const novaAnaliza = () => ({
+  namjena: 'obiteljska', zahvat: 'nova', zasticeno: 'ne', hitno: 'ne', rok: '',
   datum: new Date().toISOString().slice(0, 10), naziv: '', investitorId: '', ime: '', mob: '', mail: '',
   lokacija: '', cestice: '', ko: '', parcela: '', ukucana: '', budzet: '', pocetak: '', zelje: '',
   sobe: Object.fromEntries(SVE_SOBE.map((s) => [s.id, { kom: s.kom, m2: s.m2, nap: '' }])), dodatne: [],
@@ -101,7 +114,11 @@ export function obracun(sobe, par = PAR) {
   return { ...z, neto, kom, zid, bruto, vanjsko, gradjevina: bruto + vanjsko, obracunska: bruto + vanjsko + z.bazen * KOEF.bazen };
 }
 
-export const faktorCijene = (obracunska, par = PAR) => Math.max(1, obracunska / PAUSAL_DO) * (1 + n(par.korekcija) / 100);
+// Starije analize dopunjuju se zadanim vrijednostima novih polja
+export const dopuni = (a) => ({ ...novaAnaliza(), ...a, par: { ...PAR, ...a.par } });
+export const aktivniDodaci = (a) => Object.keys(DODACI).filter((k) => (k === 'rekonstrukcija' ? a.zahvat === k : a[k] === 'da'));
+export const postotakCijene = (a) => n(a.par.korekcija) + aktivniDodaci(a).reduce((s, k) => s + n(a.par[k]), 0);
+export const faktorCijene = (obracunska, postotak = 0) => Math.max(1, obracunska / PAUSAL_DO) * (1 + postotak / 100);
 // Stavke ponude skalirane po površini; naknade za podnošenje zahtjeva ostaju iste
 export const skalirajStavku = (opis, iznos, f) => (/^podnošenje/.test(opis) ? iznos : Math.round((iznos * f) / 10) * 10);
 
@@ -124,6 +141,8 @@ export function upozorenja(a) {
   if (da('Sadržaji', 'natkrivena terasa') && !m2('nt')) l.push('Odabrana je natkrivena terasa, ali joj nije upisana površina.');
   if (['maslina', 'borovi', 'navodnjavanje'].some((s) => da('Hortikultura', s))) l.push('Projekt hortikulture nije uključen u standardnu ponudu.');
   if (da('Grijanje, hlađenje i energija', 'solarni paneli')) l.push('Projekt solarnih panela nije uključen u standardnu ponudu.');
+  aktivniDodaci(a).filter((k) => !n(a.par[k])).forEach((k) => l.push(DODACI[k] + ': povećanje cijene još nije određeno (0 %).'));
+  if (a.zasticeno === 'nepoznato') l.push('Provjeriti je li čestica u zaštićenom području.');
   const inv = o.bruto * n(a.par?.cijenaM2);
   if (n(a.budzet) && inv > n(a.budzet)) l.push('Procjena gradnje prelazi budžet investitora za oko ' + (Math.round((inv - n(a.budzet)) / 1000) * 1000).toLocaleString('hr-HR') + ' €.');
   return l;
@@ -132,5 +151,6 @@ export function upozorenja(a) {
 // Zapis koji se sprema u ponudu, a prihvaćanjem prelazi u projekt
 export function projektniZadatak(a, id) {
   const sobe = sobeAnalize(a).filter((s) => n(s.kom) && n(s.m2)).map((s) => ({ id: s.id, naziv: s.naziv, grupa: s.grupa, v: s.v, kom: n(s.kom), m2: n(s.m2), nap: s.nap || '' }));
-  return { analizaId: id, datum: new Date().toISOString().slice(0, 10), par: { ...a.par }, sobe, oblikovanje: odabrano(a), zelje: a.zelje || '', ukucana: a.ukucana || '', budzet: a.budzet || '' };
+  const osnovno = [NAMJENE[a.namjena]?.[0], a.zahvat === 'rekonstrukcija' ? 'rekonstrukcija' : 'nova gradnja', a.zasticeno === 'da' && 'zaštićeno područje', a.parcela && 'parcela ' + a.parcela + ' m²', a.rok && 'dokumentacija: ' + a.rok].filter(Boolean).join(', ');
+  return { osnovno, analizaId: id, datum: new Date().toISOString().slice(0, 10), par: { ...a.par }, sobe, oblikovanje: odabrano(a), zelje: a.zelje || '', ukucana: a.ukucana || '', budzet: a.budzet || '' };
 }
