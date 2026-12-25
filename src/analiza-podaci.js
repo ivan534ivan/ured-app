@@ -84,7 +84,7 @@ export const PAKETI = [
 export const KVALITETA = [['Osnovna', 1500, 'kvalitetna izvedba sa standardnim materijalima'], ['Viša', 1800, 'bolji materijali, stolarija i oprema']];
 // Okolnosti koje mogu povećati cijenu projekta; postotke je odredio Ivan, 25. 12. 2026., zbrajaju se
 export const DODACI = { rekonstrukcija: 'Rekonstrukcija postojeće kuće', zasticeno: 'Zaštićeno područje' };
-export const PAR = { komunikacije: 20, zidovi: 15, cijenaM2: 1500, korekcija: 0, rekonstrukcija: 10, zasticeno: 15 };
+export const PAR = { komunikacije: 20, zidovi: 20, cijenaM2: 1500, korekcija: 0, rekonstrukcija: 10, zasticeno: 15 };
 export const PAUSAL_DO = 200;    // m², iz teksta ponude: do 200 m² paušal, iznad toga €/m²
 export const RASPON = [0.9, 1.15]; // raspon okvirne cijene
 
