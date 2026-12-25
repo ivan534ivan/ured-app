@@ -1,3 +1,5 @@
+import { FAZE } from './calc.js';
+
 // Program prostorija i oblikovanje prema tablici ureda „Projektni zadatak - površine i oblikovanje”.
 // v (vrsta površine) određuje koeficijent obračuna iz ponude ureda.
 export const KOEF = { zatvoreno: 1, natkriveno: 0.5, otvoreno: 0.25, nadstresnica: 0.25, bazen: 1 };
@@ -86,7 +88,6 @@ export const KVALITETA = [['Osnovna', 1500, 'kvalitetna izvedba sa standardnim m
 export const DODACI = { rekonstrukcija: 'Rekonstrukcija postojeće kuće', zasticeno: 'Zaštićeno područje' };
 export const PAR = { komunikacije: 20, zidovi: 20, cijenaM2: 1500, korekcija: 0, rekonstrukcija: 10, zasticeno: 15 };
 export const PAUSAL_DO = 200;    // m², iz teksta ponude: do 200 m² paušal, iznad toga €/m²
-export const RASPON = [0.9, 1.15]; // raspon okvirne cijene
 
 const n = (x) => +String(x ?? '').replace(',', '.') || 0;
 export const novaAnaliza = () => ({
@@ -132,7 +133,6 @@ export const odabrano = (a) => OBLIKOVANJE.map((g) => {
 export function upozorenja(a) {
   const da = (g, s) => a.oblik?.[g + '|' + s]?.o === 'da';
   const m2 = (id) => n(a.sobe?.[id]?.kom) * n(a.sobe?.[id]?.m2);
-  const o = obracun(sobeAnalize(a), a.par);
   const l = [];
   if (m2('wc') && m2('kpp')) l.push('Upisani su i WC za goste i kupaonica u prizemlju. Obično se bira jedno.');
   if (da('Parking', 'garaža') && !m2('ga')) l.push('Investitor želi garažu, a u programu nema njezine površine.');
@@ -141,10 +141,7 @@ export function upozorenja(a) {
   if (da('Sadržaji', 'natkrivena terasa') && !m2('nt')) l.push('Odabrana je natkrivena terasa, ali joj nije upisana površina.');
   if (['maslina', 'borovi', 'navodnjavanje'].some((s) => da('Hortikultura', s))) l.push('Projekt hortikulture nije uključen u standardnu ponudu.');
   if (da('Grijanje, hlađenje i energija', 'solarni paneli')) l.push('Projekt solarnih panela nije uključen u standardnu ponudu.');
-  aktivniDodaci(a).filter((k) => !n(a.par[k])).forEach((k) => l.push(DODACI[k] + ': povećanje cijene još nije određeno (0 %).'));
   if (a.zasticeno === 'nepoznato') l.push('Provjeriti je li čestica u zaštićenom području.');
-  const inv = o.bruto * n(a.par?.cijenaM2);
-  if (n(a.budzet) && inv > n(a.budzet)) l.push('Procjena gradnje prelazi budžet investitora za oko ' + (Math.round((inv - n(a.budzet)) / 1000) * 1000).toLocaleString('hr-HR') + ' €.');
   return l;
 }
 
@@ -152,5 +149,6 @@ export function upozorenja(a) {
 export function projektniZadatak(a, id) {
   const sobe = sobeAnalize(a).filter((s) => n(s.kom) && n(s.m2)).map((s) => ({ id: s.id, naziv: s.naziv, grupa: s.grupa, v: s.v, kom: n(s.kom), m2: n(s.m2), nap: s.nap || '' }));
   const osnovno = [NAMJENE[a.namjena]?.[0], a.zahvat === 'rekonstrukcija' ? 'rekonstrukcija' : 'nova gradnja', a.zasticeno === 'da' && 'zaštićeno područje', a.parcela && 'parcela ' + a.parcela + ' m²', a.rok && 'dokumentacija: ' + a.rok].filter(Boolean).join(', ');
-  return { osnovno, analizaId: id, datum: new Date().toISOString().slice(0, 10), par: { ...a.par }, sobe, oblikovanje: odabrano(a), zelje: a.zelje || '', ukucana: a.ukucana || '', budzet: a.budzet || '' };
+  const kvaliteta = KVALITETA.find(([, c]) => c === n(a.par.cijenaM2))?.[0] || '';
+  return { osnovno, kvaliteta, dokumentacija: a.faze.map((o) => o + ' · ' + FAZE[o][0]).join(', '), analizaId: id, datum: new Date().toISOString().slice(0, 10), par: { ...a.par }, sobe, oblikovanje: odabrano(a), zelje: a.zelje || '', ukucana: a.ukucana || '', budzet: a.budzet || '' };
 }

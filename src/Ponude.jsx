@@ -67,6 +67,7 @@ export const NIJE_OBUHVACENO = ['geomehanički elaborat', 'geodetski postupci (g
 const MJESECI = ['siječnja', 'veljače', 'ožujka', 'travnja', 'svibnja', 'lipnja', 'srpnja', 'kolovoza', 'rujna', 'listopada', 'studenog', 'prosinca'];
 const datumTekst = (d) => { if (!d) return ''; const [y, m, dd] = d.split('-'); return +dd + '. ' + MJESECI[+m - 1] + ' ' + y + '. godine'; };
 const iznos = (n) => (+n || 0).toLocaleString('hr-HR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const iznos0 = (n) => (+n || 0).toLocaleString('hr-HR');
 const nabroji = (l) => (l.length <= 1 ? l.join('') : l.slice(0, -1).join(', ') + ' i ' + l[l.length - 1]);
 const danas = () => new Date().toISOString().slice(0, 10);
 const bez = ({ id, ...r }) => r;
@@ -179,6 +180,9 @@ export function Ponuda({ po, projekti = [], investitori, suradnici, potpisi, nat
             <label><span>Status</span><select value={d.status} onChange={(e) => ch('status', e.target.value)}>{Object.entries(STATUS_PONUDE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
           </div>
           {d.projektniZadatak && <div className="card row"><span>Izrađeno iz analize potreba. Projektni zadatak ({d.projektniZadatak.sobe.length} vrsta prostorija) prelazi u projekt kad ponuda bude prihvaćena.</span><span className="sp" /><button onClick={() => spremiP().then(() => otvoriAnalizu(d.analizaId))}>Otvori analizu</button></div>}
+          {d.racun && <div className="card small"><b>Kako su izračunate početne cijene</b> <span className="muted">(samo za ured, ne ide u PDF)</span>
+            <div>Obračunska površina {iznos0(d.racun.obracunska)} m²: {d.racun.povrsinski > 1 ? 'cijene iz predloška za 200 m² × ' + iznos(d.racun.povrsinski) : 'do 200 m² vrijedi paušal'}{d.racun.postotak ? ', povećanje ' + d.racun.postotak + ' %' : ''}{d.racun.dodaci.length > 0 && ' (' + d.racun.dodaci.join(', ') + ')'}.</div>
+            {d.racun.cijenaM2 > 0 && <div>Procjena gradnje: oko {iznos0(Math.round(d.racun.bruto * d.racun.cijenaM2 / 1000) * 1000)} € bez PDV-a ({d.racun.bruto} m² × {iznos0(d.racun.cijenaM2)} €/m²{d.racun.kvaliteta && ', ' + d.racun.kvaliteta.toLowerCase() + ' kvaliteta'}).</div>}</div>}
           <h3>Naručitelj</h3>
           <div className="card form">
             <label><span>Postojeći investitor</span><select value={d.investitorId} onChange={(e) => odaberiInv(e.target.value)}><option value="">— novi naručitelj —</option>{investitori.map((i) => <option key={i.id} value={i.id}>{i.ime}</option>)}</select></label>

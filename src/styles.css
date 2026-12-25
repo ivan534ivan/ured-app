@@ -109,3 +109,4 @@ ul.dash { list-style: '- '; }
 .polje { display: grid; grid-template-columns: 220px 1fr; gap: 10px; align-items: center; margin: 8px 0; } .polje .seg { display: flex; flex-wrap: wrap; gap: 6px; } .udio { margin-top: 10px; } details summary { cursor: pointer; }
 .paketi { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; } .paketi.dva { grid-template-columns: repeat(2, minmax(0, 1fr)); } .paket { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 12px; border-radius: 10px; } .paket .pk { font-size: 17px; font-weight: 600; margin-top: auto; padding-top: 6px; } .paket.on { border-color: #2F5D50; box-shadow: inset 0 0 0 1px #2F5D50; background: #F4FAF6; }
 @media (max-width: 760px) { .polje { grid-template-columns: 1fr; gap: 4px; } .paketi { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.form.uski label { grid-template-columns: 1fr 80px; } .sazetak details { margin-top: 12px; }
