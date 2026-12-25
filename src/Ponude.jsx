@@ -55,7 +55,7 @@ const DINAMIKA_OPIS = {
   E: [['predujam', 60], ['po završetku', 40]]
 };
 // Raščlanjene stavke (iznosi iz ponude 266/2026 za 200 m²; mijenjaju se u obrascu)
-const STAVKE = {
+export const STAVKE = {
   A: [['idejno rješenje', 1850, ''], ['OGP (za uvjete)', 300, ''], ['podnošenje zahtjeva', 0, '']],
   B: [['ID.PR. / arhitektonski projekt', 2300, ''], ['ID.PR. / građevinski projekt / statika', 150, 'Statika'], ['ID.PR. / projekt elektroinstalacija', 100, 'Elektro'], ['ID.PR. / projekt ViO', 100, 'ViK'], ['ID.PR. / projekt stroj. instalacija / GiH+V+PG', 100, 'Strojarstvo'], ['podnošenje zahtjeva za GD', 100, '']],
   C: [['GL.PR. / arhitektonski projekt', 800, ''], ['GL.PR. / projekt rac. up. energije i fizike zgrade', 400, ''], ['GL.PR. / građevinski projekt / statika', 850, 'Statika'], ['GL.PR. / projekt elektroinstalacija', 500, 'Elektro'], ['GL.PR. / projekt ViO', 500, 'ViK'], ['GL.PR. / projekt stroj. instalacija / GiH+V+PG', 600, 'Strojarstvo'], ['podnošenje zahtjeva za prijavu gradilišta', 100, '']],
@@ -75,7 +75,7 @@ export const STATUS_PONUDE = { nacrt: 'Nacrt', poslana: 'Poslana', prihvacena: '
 export const zbrojFaze = (po, o) => (po.stavke || []).filter((s) => s.faza === o).reduce((a, s) => a + (+s.iznos || 0), 0);
 export const ukupnoPonude = (po) => (po.faze || []).reduce((a, o) => a + zbrojFaze(po, o), 0);
 
-function novaPonuda(ponude, ured) {
+export function novaPonuda(ponude, ured) {
   const god = new Date().getFullYear();
   const brojevi = ponude.map((p) => parseInt(p.broj)).filter((n) => n > 0);
   const n = Math.max(269, ...brojevi) + 1;
@@ -105,7 +105,7 @@ export function Ponude({ ponude, otvori }) {
 }
 
 // ---------- uređivanje jedne ponude ----------
-export function Ponuda({ po, projekti = [], investitori, suradnici, potpisi, natrag, otvoriProjekt }) {
+export function Ponuda({ po, projekti = [], investitori, suradnici, potpisi, natrag, otvoriProjekt, otvoriAnalizu }) {
   const [d, setD] = useState(po);
   const [ok, setOk] = useState('');
   const [prikaz, setPrikaz] = useState('obrazac');
@@ -141,7 +141,7 @@ export function Ponuda({ po, projekti = [], investitori, suradnici, potpisi, nat
       return { id: pid + 'f' + o, oznaka: o, naziv: FAZE[o][0], pravilnik: FAZE[o][1], iznos: iz, status: 0, rok: '', suradnici: Object.entries(sur).map(([struka, iznos]) => ({ struka, iznos, suradnikId: '' })), obroci };
     });
     const naziv = d.narucitelj + (d.lokacija ? ' (' + d.lokacija.replace(/^(u|na)\s+/i, '') + ')' : '');
-    await spremi('projekti', pid, { brojProjekta: sljedeciBrojProjekta(projekti), broj: d.broj, naziv, vrsta: 'projektiranje', nositelj: d.ured, investitorId: invId || '', napomena: 'Iz ponude ' + d.broj + ' (aplikacija).', faze, zadaci: [] });
+    await spremi('projekti', pid, { brojProjekta: sljedeciBrojProjekta(projekti), broj: d.broj, naziv, vrsta: 'projektiranje', nositelj: d.ured, investitorId: invId || '', napomena: 'Iz ponude ' + d.broj + ' (aplikacija).', faze, zadaci: [], ...(d.projektniZadatak ? { projektniZadatak: d.projektniZadatak } : {}) });
     const x = { ...d, status: 'prihvacena', projektId: pid, investitorId: invId || '' };
     setD(x); await spremiP(x); otvoriProjekt(pid);
   };
@@ -178,6 +178,7 @@ export function Ponuda({ po, projekti = [], investitori, suradnici, potpisi, nat
             <label><span>Ured koji izdaje</span><select value={d.ured} onChange={(e) => ch('ured', e.target.value)}>{Object.keys(URED_PODACI).map((u) => <option key={u}>{u}</option>)}</select></label>
             <label><span>Status</span><select value={d.status} onChange={(e) => ch('status', e.target.value)}>{Object.entries(STATUS_PONUDE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
           </div>
+          {d.projektniZadatak && <div className="card row"><span>Izrađeno iz analize potreba. Projektni zadatak ({d.projektniZadatak.sobe.length} vrsta prostorija) prelazi u projekt kad ponuda bude prihvaćena.</span><span className="sp" /><button onClick={() => spremiP().then(() => otvoriAnalizu(d.analizaId))}>Otvori analizu</button></div>}
           <h3>Naručitelj</h3>
           <div className="card form">
             <label><span>Postojeći investitor</span><select value={d.investitorId} onChange={(e) => odaberiInv(e.target.value)}><option value="">— novi naručitelj —</option>{investitori.map((i) => <option key={i.id} value={i.id}>{i.ime}</option>)}</select></label>

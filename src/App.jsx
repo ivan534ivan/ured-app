@@ -6,6 +6,7 @@ import { brojP, oznakaP, sortProjekti, sljedeciBrojProjekta, eur, zbroj, surFaze
 import seedSuradnici from './suradnici.json';
 import { Suradnici, Suradnik, vazeca } from './Suradnici.jsx';
 import { Ponude, Ponuda } from './Ponude.jsx';
+import { Analize, Analiza, ZadatakProjekta } from './Analiza.jsx';
 
 const bez = ({ id, ...x }) => x;
 const spremiProjekt = (p) => spremi('projekti', p.id, bez(p));
@@ -38,6 +39,7 @@ function Ured({ user }) {
   const [investitori, setInvestitori] = useState([]);
   const [suradnici, setSuradnici] = useState(null);
   const [ponude, setPonude] = useState(null);
+  const [analize, setAnalize] = useState(null);
   const [potpisi, setPotpisi] = useState(null);
   const [greska, setGreska] = useState('');
   const [ekran, setEkran] = useState({ s: 'pregled' });
@@ -49,13 +51,14 @@ function Ured({ user }) {
     const c = prati('suradnici', (l) => setSuradnici(l.sort((x, y) => x.struka.localeCompare(y.struka, 'hr') || x.naziv.localeCompare(y.naziv, 'hr'))), e);
     const d = prati('ponude', (l) => setPonude(l.sort((x, y) => (y.broj.split('/')[1] - x.broj.split('/')[1]) || parseInt(y.broj) - parseInt(x.broj))), e);
     const f = pratiDokument('postavke', 'potpisi', setPotpisi, () => {});
-    return () => { a(); b(); c(); d(); f(); };
+    const g = prati('analize', (l) => setAnalize(l.sort((x, y) => (y.datum || '').localeCompare(x.datum || ''))), e);
+    return () => { a(); b(); c(); d(); f(); g(); };
   }, []);
 
   const invMap = useMemo(() => Object.fromEntries(investitori.map((i) => [i.id, i])), [investitori]);
-  const nav = [['pregled', 'Pregled'], ['projekti', 'Projekti'], ['investitori', 'Investitori'], ['suradnici', 'Suradnici'], ['ponude', 'Ponude'], ['postavke', 'Postavke']];
+  const nav = [['pregled', 'Pregled'], ['projekti', 'Projekti'], ['investitori', 'Investitori'], ['suradnici', 'Suradnici'], ['analiza', 'Analiza potreba'], ['ponude', 'Ponude'], ['postavke', 'Postavke']];
   const izvoz = () => {
-    const blob = new Blob([JSON.stringify({ datum: new Date().toISOString(), projekti, investitori, suradnici, ponude }, null, 1)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ datum: new Date().toISOString(), projekti, investitori, suradnici, ponude, analize }, null, 1)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'ured-kopija-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
   };
 
@@ -67,7 +70,7 @@ function Ured({ user }) {
   else if (ekran.s === 'projekti') sadrzaj = <Projekti projekti={projekti} invMap={invMap} otvori={(id) => setEkran({ s: 'projekt', id })} />;
   else if (ekran.s === 'projekt') {
     const p = projekti.find((x) => x.id === ekran.id);
-    sadrzaj = p ? <Projekt p={p} sviProjekti={projekti} suradnici={suradnici || []} investitori={investitori} invMap={invMap} otvoriInv={(id) => setEkran({ s: 'investitor', id })} natrag={() => setEkran({ s: 'projekti' })} /> : <p>Projekt ne postoji.</p>;
+    sadrzaj = p ? <Projekt p={p} sviProjekti={projekti} suradnici={suradnici || []} investitori={investitori} invMap={invMap} otvoriAnalizu={(id) => setEkran({ s: 'analiza', id })} otvoriInv={(id) => setEkran({ s: 'investitor', id })} natrag={() => setEkran({ s: 'projekti' })} /> : <p>Projekt ne postoji.</p>;
   } else if (ekran.s === 'investitori') sadrzaj = <Investitori investitori={investitori} projekti={projekti} otvori={(id) => setEkran({ s: 'investitor', id })} />;
   else if (ekran.s === 'investitor') {
     const i = invMap[ekran.id];
@@ -79,7 +82,11 @@ function Ured({ user }) {
   } else if (ekran.s === 'ponude') sadrzaj = <Ponude ponude={ponude} otvori={(id) => setEkran({ s: 'ponuda', id })} />;
   else if (ekran.s === 'ponuda') {
     const po = (ponude || []).find((y) => y.id === ekran.id);
-    sadrzaj = po ? <Ponuda key={po.id} po={po} projekti={projekti || []} investitori={investitori} suradnici={suradnici || []} potpisi={potpisi} natrag={() => setEkran({ s: 'ponude' })} otvoriProjekt={(id) => setEkran({ s: 'projekt', id })} /> : <p>Učitavanje…</p>;
+    sadrzaj = po ? <Ponuda key={po.id} po={po} projekti={projekti || []} investitori={investitori} suradnici={suradnici || []} potpisi={potpisi} natrag={() => setEkran({ s: 'ponude' })} otvoriAnalizu={(id) => setEkran({ s: 'analiza', id })} otvoriProjekt={(id) => setEkran({ s: 'projekt', id })} /> : <p>Učitavanje…</p>;
+  } else if (ekran.s === 'analiza') {
+    const an = ekran.id && (analize || []).find((y) => y.id === ekran.id);
+    sadrzaj = an ? <Analiza key={an.id} a={an} investitori={investitori} ponude={ponude} natrag={() => setEkran({ s: 'analiza' })} otvoriPonudu={(id) => setEkran({ s: 'ponuda', id })} otvoriProjekt={(id) => setEkran({ s: 'projekt', id })} />
+      : <Analize analize={analize} ponude={ponude} invMap={invMap} otvori={(id) => setEkran({ s: 'analiza', id })} />;
   } else if (ekran.s === 'postavke') sadrzaj = <Postavke potpisi={potpisi} izvoz={izvoz} />;
   else if (ekran.s === 'novi') sadrzaj = <NoviProjekt investitori={investitori} projekti={projekti} gotovo={(id) => setEkran({ s: 'projekt', id })} />;
 
@@ -161,7 +168,7 @@ function Projekti({ projekti, invMap, otvori }) {
   );
 }
 
-function Projekt({ p, sviProjekti = [], suradnici, investitori, invMap, otvoriInv, natrag }) {
+function Projekt({ p, sviProjekti = [], suradnici, investitori, invMap, otvoriInv, otvoriAnalizu, natrag }) {
   const [tab, setTab] = useState('faze');
   const s = zbroj(p);
   const set = (fn) => { const k = structuredClone(p); fn(k); spremiProjekt(k); };
@@ -181,8 +188,8 @@ function Projekt({ p, sviProjekti = [], suradnici, investitori, invMap, otvoriIn
         <span>Nositelj:</span>
         <select value={p.nositelj} onChange={(e) => set((k) => (k.nositelj = e.target.value))}>{UREDI.map((u) => <option key={u}>{u}</option>)}</select>
       </div>
-      <div className="tabs"><button className={tab === 'faze' ? 'tab on' : 'tab'} onClick={() => setTab('faze')}>Faze i zadaci</button><button className={tab === 'naplata' ? 'tab on' : 'tab'} onClick={() => setTab('naplata')}>Naplata</button></div>
-      {tab === 'faze' ? <Faze p={p} set={set} suradnici={suradnici} /> : <Naplata p={p} s={s} set={set} suradnici={suradnici} />}
+      <div className="tabs"><button className={tab === 'faze' ? 'tab on' : 'tab'} onClick={() => setTab('faze')}>Faze i zadaci</button><button className={tab === 'naplata' ? 'tab on' : 'tab'} onClick={() => setTab('naplata')}>Naplata</button><button className={tab === 'zadatak' ? 'tab on' : 'tab'} onClick={() => setTab('zadatak')}>Projektni zadatak</button></div>
+      {tab === 'zadatak' ? <ZadatakProjekta p={p} set={set} otvoriAnalizu={otvoriAnalizu} /> : tab === 'faze' ? <Faze p={p} set={set} suradnici={suradnici} /> : <Naplata p={p} s={s} set={set} suradnici={suradnici} />}
       <h3>Napomena</h3>
       <textarea defaultValue={p.napomena} onBlur={(e) => e.target.value !== p.napomena && set((k) => (k.napomena = e.target.value))} rows={3} />
     </>
