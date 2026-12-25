@@ -259,7 +259,7 @@ function Cijena({ d, set, r }) {
       <details className="card"><summary>Što nije uključeno u cijenu</summary><ul>{NIJE_OBUHVACENO.map((t) => <li key={t}>{t}</li>)}</ul></details>
       <h2>Očekivana kvaliteta gradnje</h2>
       <p className="muted">Služi samo za procjenu gradnje i ne mijenja cijenu projekta.</p>
-      <div className="paketi tri">{KVALITETA.map(([l, c, opis]) => { const on = +d.par.cijenaM2 === c; return <button key={l} className={'paket' + (on ? ' on' : '')} aria-pressed={on} onClick={() => set((x) => (x.par.cijenaM2 = c))}><b>{l}</b><span className="muted small">{opis}</span><span className="pk">{br(c)} €/m²</span></button>; })}</div>
+      <div className="paketi dva">{KVALITETA.map(([l, c, opis]) => { const on = +d.par.cijenaM2 === c; return <button key={l} className={'paket' + (on ? ' on' : '')} aria-pressed={on} onClick={() => set((x) => (x.par.cijenaM2 = c))}><b>{l}</b><span className="muted small">{opis}</span><span className="pk">{br(c)} €/m²</span></button>; })}</div>
       <h2>Kako se računa</h2>
       <div className="card">
         <p>Prikazani raspon ide od 10 % ispod do 15 % iznad zbroja faza, a u ponudu se prenosi točan zbroj.</p>

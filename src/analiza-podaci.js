@@ -80,8 +80,8 @@ export const PAKETI = [
   ['Prošireni', ['A', 'B', 'C', 'E'], 'Osnovni paket i troškovnici za usporedbu izvođača.'],
   ['Cjeloviti', ['A', 'B', 'C', 'D', 'E'], 'I detaljni nacrti po kojima se gradi.']
 ];
-// Cijena gradnje €/m²: raspon 1400-1600 iz tablice ureda (2024.)
-export const KVALITETA = [['Niža', 1400, 'jednostavnija izvedba'], ['Srednja', 1500, 'vrijednost iz tablice ureda'], ['Viša', 1600, 'bolji materijali i oprema']];
+// Cijena gradnje €/m² (odredio Ivan, 25. 12. 2026.)
+export const KVALITETA = [['Osnovna', 1500, 'kvalitetna izvedba sa standardnim materijalima'], ['Viša', 1800, 'bolji materijali, stolarija i oprema']];
 // Okolnosti koje mogu povećati cijenu projekta; postotke određuje ured
 export const DODACI = { rekonstrukcija: 'Rekonstrukcija postojeće kuće', zasticeno: 'Zaštićeno područje', hitno: 'Hitan rok' };
 export const PAR = { komunikacije: 20, zidovi: 15, cijenaM2: 1500, korekcija: 0, rekonstrukcija: 0, zasticeno: 0, hitno: 0 };
