@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { spremi, obrisi } from './firebase.js';
 import { eur, uid } from './calc.js';
-import tvrtke from './suradnici-tvrtke.json';
+const tvrtke = {}; // jednokratni uvoz obavljen 2026-12-21
 
 const POLJA_T = ['tvrtka', 'oib', 'adresa', 'projektanti'];
 
