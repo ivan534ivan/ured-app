@@ -82,15 +82,15 @@ export const PAKETI = [
 ];
 // Cijena gradnje €/m² (odredio Ivan, 25. 12. 2026.)
 export const KVALITETA = [['Osnovna', 1500, 'kvalitetna izvedba sa standardnim materijalima'], ['Viša', 1800, 'bolji materijali, stolarija i oprema']];
-// Okolnosti koje mogu povećati cijenu projekta; postotke određuje ured
-export const DODACI = { rekonstrukcija: 'Rekonstrukcija postojeće kuće', zasticeno: 'Zaštićeno područje', hitno: 'Hitan rok' };
-export const PAR = { komunikacije: 20, zidovi: 15, cijenaM2: 1500, korekcija: 0, rekonstrukcija: 0, zasticeno: 0, hitno: 0 };
+// Okolnosti koje mogu povećati cijenu projekta; postotke je odredio Ivan, 25. 12. 2026., zbrajaju se
+export const DODACI = { rekonstrukcija: 'Rekonstrukcija postojeće kuće', zasticeno: 'Zaštićeno područje' };
+export const PAR = { komunikacije: 20, zidovi: 15, cijenaM2: 1500, korekcija: 0, rekonstrukcija: 10, zasticeno: 15 };
 export const PAUSAL_DO = 200;    // m², iz teksta ponude: do 200 m² paušal, iznad toga €/m²
 export const RASPON = [0.9, 1.15]; // raspon okvirne cijene
 
 const n = (x) => +String(x ?? '').replace(',', '.') || 0;
 export const novaAnaliza = () => ({
-  namjena: 'obiteljska', zahvat: 'nova', zasticeno: 'ne', hitno: 'ne', rok: '',
+  namjena: 'obiteljska', zahvat: 'nova', zasticeno: 'ne', rok: '',
   datum: new Date().toISOString().slice(0, 10), naziv: '', investitorId: '', ime: '', mob: '', mail: '',
   lokacija: '', cestice: '', ko: '', parcela: '', ukucana: '', budzet: '', pocetak: '', zelje: '',
   sobe: Object.fromEntries(SVE_SOBE.map((s) => [s.id, { kom: s.kom, m2: s.m2, nap: '' }])), dodatne: [],

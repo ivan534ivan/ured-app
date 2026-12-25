@@ -172,7 +172,6 @@ function Osnovno({ d, set, investitori, inv }) {
         <Odabir l="Vrsta zahvata" k="zahvat" d={d} set={set} op={[['nova', 'Nova gradnja'], ['rekonstrukcija', 'Rekonstrukcija']]} />
         <Odabir l="Zaštićeno područje" k="zasticeno" d={d} set={set} op={[['ne', 'Ne'], ['da', 'Da'], ['nepoznato', 'Ne znamo']]} />
         <Polje l="Kada treba dokumentacija" k="rok" d={d} set={set} placeholder="npr. do ljeta 2027." />
-        <Odabir l="Je li rok hitan" k="hitno" d={d} set={set} op={[['ne', 'Ne'], ['da', 'Da']]} />
       </div>
       <h2>Kako će se kuća koristiti</h2>
       <div className="card form">
@@ -268,7 +267,7 @@ function Cijena({ d, set, r }) {
         {(dod.length > 0 || post !== 0) && <p>Povećanje zbog okolnosti: <b>{br(post, 1)} %</b>{dod.length > 0 && ' (' + dod.map((k) => DODACI[k].toLowerCase() + ' ' + (+d.par[k] || 0) + ' %').join(', ') + ')'}.</p>}
         <details><summary>Promijeni pretpostavke</summary>
           <div className="form">{par('komunikacije', 'Hodnici i stubište (%)')}{par('zidovi', 'Debljina zidova (%)')}{par('cijenaM2', 'Cijena gradnje (€/m²)')}{Object.entries(DODACI).map(([k, l]) => <span key={k}>{par(k, l + ' (+ %)')}</span>)}{par('korekcija', 'Ostala korekcija cijene (%)')}</div>
-          <p className="muted small">Postoci za rekonstrukciju, zaštićeno područje i hitnost primjenjuju se samo ako su označeni u prvom koraku. Ostala korekcija služi npr. za strm teren i može biti negativna.</p>
+          <p className="muted small">Postoci za rekonstrukciju i zaštićeno područje primjenjuju se samo ako su označeni u prvom koraku. Ako vrijede oba, zbrajaju se. Ostala korekcija služi npr. za strm teren i može biti negativna.</p>
         </details>
       </div>
     </>
