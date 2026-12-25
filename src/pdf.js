@@ -65,7 +65,7 @@ export function definicijaPdf({ html, ured, uredPodaci, kontakti, potpisi, naslo
       margin: [50, 10, 50, 0],
       stack: [
         { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 495, y2: 0, lineWidth: 0.5, lineColor: '#999999' }] },
-        { columns: [{ width: '*', fontSize: 6.5, color: SIVA, margin: [0, 3, 0, 0], stack: uredPodaci.footer }, { width: 40, text: str + '/' + uk, fontSize: 7, color: SIVA, alignment: 'right', margin: [0, 3, 0, 0] }] }
+        { columns: [{ width: '*', fontSize: 6.5, color: SIVA, margin: [0, 3, 0, 0], stack: [...uredPodaci.footer] }, { width: 40, text: str + '/' + uk, fontSize: 7, color: SIVA, alignment: 'right', margin: [0, 3, 0, 0] }] }
       ]
     }),
     content: [...lista, potpisPrijelom ? { ...potpisBlok, pageBreak: 'before' } : potpisBlok]
