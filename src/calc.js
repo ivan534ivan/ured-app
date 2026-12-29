@@ -51,3 +51,13 @@ export function sljedeciBrojProjekta(projekti, godina = new Date().getFullYear()
   const n = projekti.map((p) => String(p.brojProjekta || '').split('/')).filter(([, g]) => +g === godina).map(([n]) => parseInt(n) || 0);
   return (Math.max(0, ...n) + 1) + '/' + godina;
 }
+
+// Mjesečne stavke (stručni nadzor); mjesec je oblika GGGG-MM
+const MJESECI = ['siječanj', 'veljača', 'ožujak', 'travanj', 'svibanj', 'lipanj', 'srpanj', 'kolovoz', 'rujan', 'listopad', 'studeni', 'prosinac'];
+export const mjesecTekst = (m) => MJESECI[+m.slice(5) - 1] + ' ' + m.slice(0, 4) + '.';
+export const pomakniMjesec = (m, n) => { const x = +m.slice(0, 4) * 12 + +m.slice(5) - 1 + n; return Math.floor(x / 12) + '-' + String((x % 12) + 1).padStart(2, '0'); };
+export const ovajMjesec = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+// Dio projekta koji fakturira zadani ured: nadzor može voditi drugi ured od ostatka projekta
+export const uredFaze = (p, f) => f.nositelj || p.nositelj;
+export const dioUreda = (p, ured) => ({ ...p, faze: p.faze.filter((f) => uredFaze(p, f) === ured) });
+export const uUredu = (p, ured) => p.nositelj === ured || p.faze.some((f) => uredFaze(p, f) === ured);

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { spremi } from './firebase.js';
+import { spremi, obrisi } from './firebase.js';
+import { oznakaP, eur, zbroj } from './calc.js';
 
 const SLOTOVI = [['ivan', 'Potpis – Ivan Petričec'], ['marko', 'Potpis – Marko Paliska'], ['pecatAksilap', 'Pečat – Aksilap534'], ['pecatBokalab', 'Pečat – Studio Bokalab']];
 
@@ -14,12 +15,22 @@ const ucitaj = (file) => new Promise((res, rej) => {
   r.onerror = rej; r.readAsDataURL(file);
 });
 
-export function Postavke({ potpisi, izvoz }) {
+export function Postavke({ potpisi, izvoz, obrisani = [], ponude = [], zauzeti = [] }) {
   const [poruka, setPoruka] = useState('');
   const postavi = async (k, file) => {
     if (!file) return;
     try { const data = await ucitaj(file); await spremi('postavke', 'potpisi', { ...(potpisi || {}), [k]: data }); setPoruka('Spremljeno.'); }
     catch (e) { setPoruka('Greška: ' + e.message); }
+  };
+  // broj obrisanog projekta mogao je u međuvremenu dobiti drugi projekt
+  const vrati = ({ id, obrisano, ...x }) => { const zauzet = x.brojProjekta && zauzeti.includes(x.brojProjekta);
+    return spremi('projekti', id, zauzet ? { ...x, brojProjekta: '' } : x).then(() => setPoruka('Projekt je vraćen.' + (zauzet ? ' Broj ' + x.brojProjekta + ' je zauzet, pa mu dodijelite novi.' : ''))).catch((e) => setPoruka('Greška: ' + e.message)); };
+  const zauvijek = async (p) => {
+    if (!confirm('Trajno obrisati „' + p.naziv + '”? Podaci o naplati i zadacima ne mogu se vratiti.')) return;
+    try {
+      for (const { id, ...po } of ponude.filter((x) => x.projektId === p.id)) await spremi('ponude', id, { ...po, projektId: '' });
+      await obrisi('projekti', p.id); setPoruka('Projekt je trajno obrisan.');
+    } catch (e) { setPoruka('Greška: ' + e.message); }
   };
   const ukloni = (k) => { const x = { ...(potpisi || {}) }; delete x[k]; spremi('postavke', 'potpisi', x); };
   return (
@@ -35,6 +46,9 @@ export function Postavke({ potpisi, izvoz }) {
         </div>))}
       </div>
       <p className="muted">{poruka}</p>
+      <h2>Obrisani projekti</h2>
+      {obrisani.length === 0 ? <p className="muted">Nema obrisanih projekata.</p> :
+        <table><tbody>{obrisani.map((p) => <tr key={p.id}><td><b>{oznakaP(p)}</b> · {p.naziv}<div className="muted small">obrisano {new Date(p.obrisano).toLocaleDateString('hr-HR')}</div></td><td className="r">{eur(zbroj(p).ugovoreno)}</td><td className="r"><button onClick={() => vrati(p)}>Vrati</button> <button className="opasno" onClick={() => zauvijek(p)}>Trajno obriši</button></td></tr>)}</tbody></table>}
       <h2>Sigurnosna kopija</h2>
       <p className="muted">Preuzima sve podatke (projekti, investitori, suradnici, ponude) u jednu datoteku. Preporuka: jednom mjesečno.</p>
       <button onClick={izvoz}>Preuzmi sigurnosnu kopiju</button>

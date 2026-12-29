@@ -230,7 +230,7 @@ export function Ponuda({ po, projekti = [], investitori, suradnici, potpisi, nat
           <textarea rows={3} value={d.napomena} onChange={(e) => ch('napomena', e.target.value)} />
           <div className="row" style={{ marginTop: 16 }}>
             <button className="primary" onClick={() => spremiP()}>Spremi</button>
-            {d.projektId ? <button onClick={() => otvoriProjekt(d.projektId)}>Otvori projekt {d.broj}</button> : <button onClick={uProjekt}>Prihvaćena → napravi projekt</button>}
+            {d.projektId && !projekti.some((x) => x.id === d.projektId) ? <span className="muted">Projekt iz ove ponude je obrisan. Možete ga vratiti u Postavkama.</span> : d.projektId ? <button onClick={() => otvoriProjekt(d.projektId)}>Otvori projekt {d.broj}</button> : <button onClick={uProjekt}>Prihvaćena → napravi projekt</button>}
             <span className="sp" />
             {!d.projektId && <button onClick={() => confirm('Obrisati ponudu ' + d.broj + '?') && obrisi('ponude', d.id).then(natrag)}>Obriši ponudu</button>}
           </div>
