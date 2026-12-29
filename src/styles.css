@@ -112,3 +112,4 @@ ul.dash { list-style: '- '; }
 .form.uski label { grid-template-columns: 1fr 80px; } .sazetak details { margin-top: 12px; }
 button.opasno { color: #A3352B; border-color: #E3BDB8; } button.opasno:hover { background: #F6E0DD; } tr.ceka td { background: #FFF8E8; } .za-fakt { color: #8A5A00; }
 .po-m2 { white-space: nowrap; min-width: 92px; }
+.nova-faza { font-weight: 600; cursor: pointer; margin: 6px 0; }

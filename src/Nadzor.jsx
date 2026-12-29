@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { eur, uid, STATUS_RATE, SLJEDECI, mjesecTekst, pomakniMjesec, ovajMjesec } from './calc.js';
 import { UREDI } from './config.js';
 
@@ -8,43 +7,26 @@ const mjesecni = (mj, iznos) => ({ id: uid(), mjesec: mj, opis: mjesecTekst(mj),
 const zbroji = (f) => { f.iznos = Math.round(f.obroci.reduce((a, o) => a + (+o.iznos || 0), 0) * 100) / 100; };
 const poredaj = (f) => f.obroci.sort((a, b) => (a.mjesec || (a.kraj ? '9999' : '0000')).localeCompare(b.mjesec || (b.kraj ? '9999' : '0000')));
 
-export function Nadzori({ p, set }) {
-  const [otvoreno, setOtvoreno] = useState(false);
+export const ukupnoNadzor = (d) => broj(d.cijena) * Math.round(broj(d.mjeseci)) + broj(d.prijava) + broj(d.izvjesce);
+export const provjeriNadzor = (d) => { const n = Math.round(broj(d.mjeseci)); return broj(d.cijena) > 0 && n > 0 && n <= 60 && /^\d{4}-(0[1-9]|1[0-2])$/.test(d.od) ? '' : 'Upišite mjesečni iznos, prvi mjesec i trajanje (1 do 60 mjeseci).'; };
+export function fazaNadzora(d, projektId) {
+  const cijena = broj(d.cijena);
+  const obroci = Array.from({ length: Math.round(broj(d.mjeseci)) }, (_, i) => mjesecni(pomakniMjesec(d.od, i), cijena));
+  if (broj(d.prijava)) obroci.unshift({ id: uid(), opis: 'Prijava gradilišta', iznos: broj(d.prijava), status: 'nije', racun: '' });
+  if (broj(d.izvjesce)) obroci.push({ id: uid(), kraj: true, opis: 'Završno izvješće', iznos: broj(d.izvjesce), status: 'nije', racun: '' });
+  const f = { id: projektId + 'f' + uid(), oznaka: 'SN', naziv: d.naziv.trim() || 'Stručni nadzor', pravilnik: '', nositelj: d.nositelj, mjesecno: { cijena }, iznos: 0, status: 1, rok: '', suradnici: [], obroci };
+  zbroji(f);
+  return f;
+}
+
+// Naplata prihvaćenog nadzora po mjesecima
+export function Nadzori({ p, set, uskladi }) {
+  if (!p.faze.some((f) => f.mjesecno)) return null;
   return (
     <>
       <h3>Stručni nadzor</h3>
-      {p.faze.map((f, fi) => f.mjesecno && <Nadzor key={f.id} p={p} f={f} izmijeni={(fn) => set((k) => { fn(k.faze[fi], k); if (k.faze[fi]?.id === f.id) { poredaj(k.faze[fi]); zbroji(k.faze[fi]); } })} />)}
-      {otvoreno ? <NoviNadzor p={p} set={set} zatvori={() => setOtvoreno(false)} /> : <button onClick={() => setOtvoreno(true)}>+ Dodaj stručni nadzor</button>}
+      {p.faze.map((f, fi) => f.mjesecno && <Nadzor key={f.id} p={p} f={f} izmijeni={(fn) => set((k) => { fn(k.faze[fi], k); if (k.faze[fi]?.id === f.id) { poredaj(k.faze[fi]); zbroji(k.faze[fi]); } uskladi(k); })} />)}
     </>
-  );
-}
-
-function NoviNadzor({ p, set, zatvori }) {
-  const [d, setD] = useState({ naziv: 'Stručni nadzor građenja', nositelj: p.nositelj, cijena: '', od: ovajMjesec(), mjeseci: 8, prijava: '', izvjesce: '' });
-  const polje = (k, l, x = {}) => <label><span>{l}</span><input value={d[k]} onChange={(e) => setD({ ...d, [k]: e.target.value })} {...x} /></label>;
-  const cijena = broj(d.cijena), n = Math.round(broj(d.mjeseci));
-  const ukupno = cijena * n + broj(d.prijava) + broj(d.izvjesce);
-  const dodaj = () => {
-    if (!(cijena > 0) || !(n > 0 && n <= 60) || !/^\d{4}-\d{2}$/.test(d.od)) return alert('Upišite mjesečni iznos, početni mjesec i trajanje (1 do 60 mjeseci).');
-    const obroci = Array.from({ length: n }, (_, i) => mjesecni(pomakniMjesec(d.od, i), cijena));
-    if (broj(d.prijava)) obroci.unshift({ id: uid(), opis: 'Prijava gradilišta', iznos: broj(d.prijava), status: 'nije', racun: '' });
-    if (broj(d.izvjesce)) obroci.push({ id: uid(), kraj: true, opis: 'Završno izvješće', iznos: broj(d.izvjesce), status: 'nije', racun: '' });
-    const f = { id: p.id + 'f' + uid(), oznaka: 'SN', naziv: d.naziv.trim() || 'Stručni nadzor', pravilnik: '', nositelj: d.nositelj, mjesecno: { cijena }, iznos: 0, status: 1, rok: '', suradnici: [], obroci };
-    zbroji(f); set((k) => { k.faze.push(f); }); zatvori();
-  };
-  return (
-    <div className="card form">
-      <b>Novi stručni nadzor</b>
-      {polje('naziv', 'Naziv')}
-      <label><span>Ured koji fakturira</span><select value={d.nositelj} onChange={(e) => setD({ ...d, nositelj: e.target.value })}>{UREDI.map((u) => <option key={u}>{u}</option>)}</select></label>
-      {polje('cijena', 'Mjesečni iznos (€, bez PDV-a)', { type: 'number', step: '0.01', min: 0 })}
-      {polje('od', 'Prvi mjesec', { type: 'month', placeholder: '2027-01' })}
-      {polje('mjeseci', 'Predviđeno trajanje (mjeseci)', { type: 'number', min: 1, max: 60 })}
-      {polje('prijava', 'Prijava gradilišta (€, ako se naplaćuje)', { type: 'number', step: '0.01', min: 0 })}
-      {polje('izvjesce', 'Završno izvješće (€, ako se naplaćuje)', { type: 'number', step: '0.01', min: 0 })}
-      <p className="muted small">Trajanje je procjena. Mjesece poslije možete dodavati ili nadzor završiti ranije.{ukupno > 0 && ' Predviđeno ukupno: ' + eur(ukupno) + '.'}</p>
-      <div className="row"><button className="primary" onClick={dodaj}>Dodaj nadzor</button><button onClick={zatvori}>Odustani</button></div>
-    </div>
   );
 }
 
