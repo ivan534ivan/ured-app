@@ -148,6 +148,8 @@ export function Ponuda({ po, projekti = [], investitori, suradnici, potpisi, nat
   };
 
   const uk = ukupnoPonude(d);
+  // informativno, po površini građevine iz obrasca (bez bazena), kao i u tekstu ponude
+  const poM2 = (iz) => (+d.povrsina > 0 ? iznos((+iz || 0) / +d.povrsina) + ' €/m²' : '— €/m²');
   return (
     <>
       <div className="row noprint"><button className="link-btn" onClick={natrag}>← Ponude</button><span className="sp" />
@@ -210,14 +212,15 @@ export function Ponuda({ po, projekti = [], investitori, suradnici, potpisi, nat
             <label className="chk"><input type="checkbox" checked={d.prikaziM2 !== false} onChange={(e) => ch('prikaziM2', e.target.checked)} /> prikaži cijenu po m² u sažetom izračunu</label>
             {d.faze.includes('D') && <label className="chk"><input type="checkbox" checked={!!d.opcijaD} onChange={(e) => ch('opcijaD', e.target.checked)} /> izvedbeni projekt kao neobavezna opcija (sivo u tekstu)</label>}
           </div>
-          <p className="muted small">Početni iznosi preuzeti su iz ponude 266/2026 (200 m²). Prepravite ih prema projektu. Stavke označene strukom ulaze u projekt kao iznosi za suradnike.</p>
+          <p className="muted small">Početni iznosi preuzeti su iz ponude 266/2026 (200 m²). Prepravite ih prema projektu. Iznosi po m² su informativni i računaju se prema pretpostavljenoj površini građevine{+d.povrsina > 0 ? ' (' + d.povrsina + ' m²)' : ', koja još nije upisana'}, bez bazena. Stavke označene strukom ulaze u projekt kao iznosi za suradnike.</p>
           {d.faze.map((o) => (
             <div className="card" key={o}>
-              <div className="row"><b>{o} · {NAZIV_SAZETAK[o]}</b><span className="sp" /><b>{iznos(zbrojFaze(d, o))} €</b></div>
+              <div className="row"><b>{o} · {NAZIV_SAZETAK[o]}</b><span className="sp" /><span className="muted">{poM2(zbrojFaze(d, o))}</span><b>{iznos(zbrojFaze(d, o))} €</b></div>
               <table><tbody>{d.stavke.filter((s) => s.faza === o).map((s) => (
                 <tr key={s.id}><td><input style={{ width: '100%' }} value={s.opis} onChange={(e) => setStavka(s.id, 'opis', e.target.value)} /></td>
                   <td><select value={s.struka || ''} onChange={(e) => setStavka(s.id, 'struka', e.target.value)}><option value="">naš rad</option>{[...new Set(['Statika', 'Elektro', 'ViK', 'Strojarstvo', 'Bazen', ...suradnici.map((x) => x.struka)])].map((x) => <option key={x}>{x}</option>)}</select></td>
                   <td className="r"><input className="num" type="number" step="0.01" value={s.iznos} onChange={(e) => setStavka(s.id, 'iznos', e.target.value)} /> €</td>
+                  <td className="r muted po-m2">{poM2(s.iznos)}</td>
                   <td><button className="x" onClick={() => setD((x) => ({ ...x, stavke: x.stavke.filter((y) => y.id !== s.id) }))}>×</button></td></tr>))}</tbody></table>
               <button className="link-btn small" onClick={() => setD((x) => ({ ...x, stavke: [...x.stavke, { id: uid(), faza: o, opis: '', iznos: 0, struka: '' }] }))}>+ stavka</button>
               <div className="small" style={{ marginTop: 8 }}><span className="muted">Dinamika plaćanja: </span>
@@ -225,7 +228,7 @@ export function Ponuda({ po, projekti = [], investitori, suradnici, potpisi, nat
                 {(d.dinamika[o] || []).reduce((a, r) => a + (+r.p || 0), 0) !== 100 && <span className="err"> zbroj nije 100 %</span>}
               </div>
             </div>))}
-          <div className="card row"><b>Sveukupno bez PDV-a</b><span className="sp" /><b>{iznos(uk)} €</b>{URED_PODACI[d.ured].pdv && <span className="muted">· s PDV-om {iznos(uk * 1.25)} €</span>}</div>
+          <div className="card row"><b>Sveukupno bez PDV-a</b><span className="sp" /><span className="muted">{poM2(uk)}</span><b>{iznos(uk)} €</b>{URED_PODACI[d.ured].pdv && <span className="muted">· s PDV-om {iznos(uk * 1.25)} €</span>}</div>
           <h3>Dodatna napomena u ponudi (neobavezno)</h3>
           <textarea rows={3} value={d.napomena} onChange={(e) => ch('napomena', e.target.value)} />
           <div className="row" style={{ marginTop: 16 }}>
