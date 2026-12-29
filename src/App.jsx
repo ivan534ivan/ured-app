@@ -4,6 +4,7 @@ import { Postavke } from './Postavke.jsx';
 import { DOZVOLJENI, UREDI } from './config.js';
 import { brojP, oznakaP, sortProjekti, sljedeciBrojProjekta, eur, zbroj, surFaze, fakturiranoFaze, uid, STATUS_IZRADE, STATUS_RATE, SLJEDECI, FAZE, obrociIzDinamike, ovajMjesec, dioUreda, uUredu, uredFaze } from './calc.js';
 import { Nadzori } from './Nadzor.jsx';
+import { Interijer, STATUS_INTERIJERA, ukupnoInterijer } from './Interijer.jsx';
 const seedSuradnici = []; // jednokratni uvoz obavljen 2026-12-21
 import { Suradnici, Suradnik, vazeca } from './Suradnici.jsx';
 import { Ponude, Ponuda } from './Ponude.jsx';
@@ -123,6 +124,7 @@ function Pregled({ projekti, otvori }) {
   const z = (lst) => lst.map(zbroj).reduce((a, b) => { Object.keys(b).forEach((k) => (a[k] = (a[k] || 0) + b[k])); return a; }, {});
   const sve = z(projekti);
   const nadzor = projekti.flatMap((p) => p.faze.filter((f) => f.mjesecno).flatMap((f) => f.obroci.filter((o) => o.mjesec && o.mjesec <= ovajMjesec() && o.status === 'nije').map((o) => ({ p, f, o }))));
+  const interijeri = projekti.filter((p) => p.interijer?.status === 'ponudeno');
   const zaNaplatu = projekti.flatMap((p) => p.faze.flatMap((f) => f.obroci.filter((o) => o.status === 'izdano').map((o) => ({ p, f, o }))));
   return (
     <>
@@ -140,6 +142,9 @@ function Pregled({ projekti, otvori }) {
       {nadzor.length > 0 && <>
         <h2>Stručni nadzor za fakturiranje ({nadzor.length})</h2>
         <table><tbody>{nadzor.map(({ p, f, o }) => <tr key={o.id} className="link" onClick={() => otvori(p.id)}><td>{oznakaP(p)} · {p.naziv}</td><td>{o.opis}</td><td className="hm">{uredFaze(p, f)}</td><td className="r">{eur(o.iznos)}</td></tr>)}</tbody></table></>}
+      {interijeri.length > 0 && <>
+        <h2>Interijeri koji čekaju odgovor ({interijeri.length})</h2>
+        <table><tbody>{interijeri.map((p) => <tr key={p.id} className="link" onClick={() => otvori(p.id)}><td>{oznakaP(p)} · {p.naziv}</td><td>ponuđeno {p.interijer.datum?.split('-').reverse().join('.')}.</td><td className="r">{eur(ukupnoInterijer(p.interijer))}</td></tr>)}</tbody></table></>}
       <h2>Izdani računi koji čekaju uplatu ({zaNaplatu.length})</h2>
       {zaNaplatu.length === 0 ? <p className="muted">Nema.</p> :
         <table><tbody>{zaNaplatu.map(({ p, f, o }) => <tr key={o.id} className="link" onClick={() => otvori(p.id)}><td>{oznakaP(p)} · {p.naziv}</td><td>{f.oznaka} · {o.opis}</td><td>{o.racun}</td><td className="r">{eur(o.iznos)}</td></tr>)}</tbody></table>}
@@ -199,8 +204,8 @@ function Projekt({ p, sviProjekti = [], suradnici, investitori, invMap, otvoriIn
         <span>Nositelj:</span>
         <select value={p.nositelj} onChange={(e) => set((k) => (k.nositelj = e.target.value))}>{UREDI.map((u) => <option key={u}>{u}</option>)}</select>
       </div>
-      <div className="tabs"><button className={tab === 'faze' ? 'tab on' : 'tab'} onClick={() => setTab('faze')}>Faze i zadaci</button><button className={tab === 'naplata' ? 'tab on' : 'tab'} onClick={() => setTab('naplata')}>Naplata</button><button className={tab === 'zadatak' ? 'tab on' : 'tab'} onClick={() => setTab('zadatak')}>Projektni zadatak</button></div>
-      {tab === 'zadatak' ? <ZadatakProjekta p={p} set={set} otvoriAnalizu={otvoriAnalizu} /> : tab === 'faze' ? <Faze p={p} set={set} suradnici={suradnici} /> : <Naplata p={p} s={s} set={set} suradnici={suradnici} />}
+      <div className="tabs"><button className={tab === 'faze' ? 'tab on' : 'tab'} onClick={() => setTab('faze')}>Faze i zadaci</button><button className={tab === 'naplata' ? 'tab on' : 'tab'} onClick={() => setTab('naplata')}>Naplata</button><button className={tab === 'zadatak' ? 'tab on' : 'tab'} onClick={() => setTab('zadatak')}>Projektni zadatak</button><button className={tab === 'interijer' ? 'tab on' : 'tab'} onClick={() => setTab('interijer')}>Interijer{p.interijer ? ' · ' + STATUS_INTERIJERA[p.interijer.status].toLowerCase() : ''}</button></div>
+      {tab === 'interijer' ? <Interijer p={p} set={set} otvoriNaplatu={() => setTab('naplata')} /> : tab === 'zadatak' ? <ZadatakProjekta p={p} set={set} otvoriAnalizu={otvoriAnalizu} /> : tab === 'faze' ? <Faze p={p} set={set} suradnici={suradnici} /> : <Naplata p={p} s={s} set={set} suradnici={suradnici} />}
       <h3>Napomena</h3>
       <textarea defaultValue={p.napomena} onBlur={(e) => e.target.value !== p.napomena && set((k) => (k.napomena = e.target.value))} rows={3} />
       <div className="row"><span className="sp" /><button className="opasno" onClick={obrisiProjekt}>Obriši projekt</button></div>
@@ -315,14 +320,15 @@ function Naplata({ p, s, set, suradnici }) {
   return (
     <>
       <div className="kpis">
-        <Kpi l={p.faze.some((f) => f.mjesecno) ? 'Ugovoreno s nadzorom' : 'Prihvaćeno (ponuda)'} v={s.ugovoreno} />
+        <Kpi l={p.faze.some((f) => f.mjesecno || f.dodatno) ? 'Ugovoreno ukupno' : 'Prihvaćeno (ponuda)'} v={s.ugovoreno} />
         <Kpi l="Fakturirano" v={s.fakturirano} />
         <Kpi l="Naplaćeno" v={s.naplaceno} />
         <Kpi l="Preostalo" v={s.preostalo} />
       </div>
       <h3>Ponude i računi</h3>
       <table><tbody>
-        <tr><td>Ponuda</td><td>br. {p.broj}</td><td>Prihvaćena</td><td className="r">{eur(zbroj({ faze: p.faze.filter((f) => !f.mjesecno) }).ugovoreno)}</td></tr>
+        <tr><td>Ponuda</td><td>br. {p.broj}</td><td>Prihvaćena</td><td className="r">{eur(zbroj({ faze: p.faze.filter((f) => !f.mjesecno && !f.dodatno) }).ugovoreno)}</td></tr>
+        {p.faze.some((f) => f.dodatno) && <tr><td>Interijer</td><td>{p.interijer?.broj ? 'br. ' + p.interijer.broj : 'dodatna ponuda'}</td><td>Prihvaćena</td><td className="r">{eur(zbroj({ faze: p.faze.filter((f) => f.dodatno) }).ugovoreno)}</td></tr>}
         {p.faze.filter((f) => f.mjesecno).map((f) => <tr key={f.id}><td>Nadzor</td><td>{f.naziv} · {eur(f.mjesecno.cijena)} mjesečno</td><td>{f.status === 3 ? 'Završen' : 'Predviđeno'}</td><td className="r">{eur(f.iznos)}</td></tr>)}
         {racuni.map(({ f, o }) => <tr key={o.id}><td>Račun</td><td>{o.racun} · {f.oznaka} {o.opis}</td><td><span className={'pill ' + o.status}>{STATUS_RATE[o.status]}</span></td><td className="r">{eur(o.iznos)}</td></tr>)}
       </tbody></table>
