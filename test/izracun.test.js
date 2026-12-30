@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from 'vitest';
 vi.mock('../src/firebase.js', () => ({}));
 vi.mock('../src/pdf.js', () => ({}));
 import { zbroj, dioUreda, obrociIzDinamike, sljedeciBrojProjekta, idPonude, pomakniMjesec } from '../src/calc.js';
-import { novaPonuda, ukupnoPonude, zbrojFaze, fazeIzPonude, novaDodatna, URED_PODACI } from '../src/Ponude.jsx';
+import { novaPonuda, ukupnoPonude, zbrojFaze, fazeIzPonude, pomakniBrojeve, novaDodatna, URED_PODACI } from '../src/Ponude.jsx';
 import { fazaNadzora, ukupnoNadzor } from '../src/Nadzor.jsx';
 import { fazeDodatne, ukupnoDodatno } from '../src/Dodatno.jsx';
 import { faktorCijene, postotakCijene, novaAnaliza, KVALITETA } from '../src/analiza-podaci.js';
@@ -67,4 +67,15 @@ describe('analiza potreba', () => {
 describe('brojevi', () => {
   test('sljedeći broj projekta u godini', () => expect(sljedeciBrojProjekta([{ brojProjekta: '3/2026' }, { brojProjekta: '9/2025' }], 2026)).toBe('4/2026'));
   test('nova ponuda ne može dobiti zapis postojeće', () => expect(idPonude([{ id: 'po-270-2026' }], '270/2026')).not.toBe('po-270-2026'));
+});
+
+describe('brisanje nacrta ponude', () => {
+  const p = (n, status = 'nacrt', x = {}) => ({ id: 'i' + n, broj: n + '/2026', status, ...x });
+  const pomak = (l, i) => pomakniBrojeve(l, l[i]).map((x) => x.po.broj + '>' + x.broj);
+  test('kasniji nacrti se pomiču, raniji ne', () => expect(pomak([p(275), p(273), p(274), p(272)], 1)).toEqual(['274/2026>273/2026', '275/2026>274/2026']));
+  test('poslane, prihvaćene i odbijene zadržavaju broj', () => expect(pomak([p(273), p(274, 'poslana'), p(275), p(276, 'prihvacena'), p(277, 'odbijena'), p(278)], 0)).toEqual(['275/2026>273/2026', '278/2026>275/2026']));
+  test('brisanje poslane ponude ne mijenja brojeve', () => expect(pomak([p(273, 'poslana'), p(274)], 0)).toEqual([]));
+  test('nacrt koji je već postao projekt zadržava broj', () => expect(pomak([p(273), p(274, 'nacrt', { projektId: 'p' })], 0)).toEqual([]));
+  test('godina ostaje uz svoju ponudu', () => expect(pomak([p(273), { id: 'n', broj: '274/2027', status: 'nacrt' }], 0)).toEqual(['274/2027>273/2027']));
+  test('dvostruki broj se ne oslobađa', () => expect(pomak([p(273), { ...p(273), id: 'd' }, p(274)], 0)).toEqual([]));
 });

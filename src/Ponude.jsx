@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { spremi, obrisi, spremiZajedno } from './firebase.js';
+import { spremi, spremiZajedno } from './firebase.js';
 import { Povijest } from './Zastita.jsx';
 import { uid, FAZE, sljedeciBrojProjekta, iznos, idPonude } from './calc.js';
 import { DODATNO, ukupnoDodatno, uProjektu, izProjekta, fazeDodatne, prihvatiDodatnu, ponistiDodatnu, CijeneDodatne, TekstDodatne, lokacijaIzPonude, dopuniProjekt, opcijaProjekta } from './Dodatno.jsx';
@@ -111,6 +111,27 @@ export function fazeIzPonude(d, pid) {
   });
 }
 
+// Brisanjem nacrta kasniji nacrti popunjavaju prazninu u brojevima. Poslane, prihvaćene i odbijene ponude zadržavaju
+// broj jer je investitor već dobio dokument s njim. Vraća popis { po, broj } nacrta kojima se broj mijenja.
+const rbr = (po) => parseInt(po.broj) || 0;
+export function pomakniBrojeve(ponude, obrisana, projekti = []) {
+  const n = rbr(obrisana);
+  if (obrisana.status !== 'nacrt' || !n || ponude.some((x) => x.id !== obrisana.id && rbr(x) === n)) return [];
+  const nacrti = ponude.filter((x) => x.id !== obrisana.id && x.status === 'nacrt' && rbr(x) > n && (x.vrsta ? !uProjektu(x, projekti.find((p) => p.id === x.projektId)) : !x.projektId)).sort((a, b) => rbr(a) - rbr(b));
+  const slobodni = [n, ...nacrti.map(rbr)];
+  return nacrti.map((po, i) => ({ po, broj: po.broj.replace(/\d+/, slobodni[i]) })).filter((x) => x.broj !== x.po.broj);
+}
+// Obrisana ponuda i novi brojevi spremaju se zajedno ili nikako
+async function obrisiPonudu(po, ponude, projekti) {
+  const pomaci = pomakniBrojeve(ponude, po, projekti);
+  const popis = pomaci.length ? '\n\nBroj se mijenja i ovim nacrtima:\n' + pomaci.map((x) => x.po.broj + ' → ' + x.broj + (x.po.narucitelj ? ' · ' + x.po.narucitelj : '')).join('\n') + '\n\nAko ste neki od njih već poslali investitoru, odustanite i prvo mu promijenite status u „Poslana”.' : '';
+  if (!confirm('Obrisati ' + (po.status === 'nacrt' ? 'nacrt ponude ' : 'ponudu ') + po.broj + (po.narucitelj ? ' (' + po.narucitelj + ')' : '') + '? Ponuda se ne može vratiti.' + popis)) return false;
+  await spremiZajedno([{ kolekcija: 'ponude', id: po.id, brisi: true, verzija: po.verzija }, ...pomaci.map(({ po: x, broj }) => ({ kolekcija: 'ponude', id: x.id, podaci: { ...bez(x), broj,
+    // broj može stajati i u ručno uređenom tekstu ponude
+    ...(x.tekstovi ? { tekstovi: Object.fromEntries(Object.entries(x.tekstovi).map(([k, t]) => [k, typeof t === 'string' ? t.replace(/\d+\/\d{4}/g, (b) => (b === x.broj ? broj : b)) : t])) } : {}) } }))]);
+  return true;
+}
+
 // ---------- popis ponuda ----------
 export function Ponude({ ponude, projekti = [], otvori }) {
   const [vrsta, setVrsta] = useState('');
@@ -120,8 +141,8 @@ export function Ponude({ ponude, projekti = [], otvori }) {
     <>
       <div className="row"><h1>Ponude</h1><span className="sp" /><label className="muted">Nova ponuda: <select value={vrsta} onChange={(e) => setVrsta(e.target.value)}><option value="">Projektna dokumentacija</option>{Object.entries(DODATNO).map(([k, x]) => <option key={k} value={k}>{x.naziv}</option>)}</select></label><button className="primary" onClick={() => nova('Studio Bokalab')}>+ Studio Bokalab</button><button className="primary" onClick={() => nova('Aksilap534')}>+ Aksilap534</button></div>
       {ponude.length === 0 ? <p className="muted">Još nema ponuda izrađenih u aplikaciji. Kliknite „Nova ponuda”.</p> :
-        <table><thead><tr><th>Broj</th><th className="hm">Datum</th><th>Naručitelj</th><th className="hm">Lokacija</th><th className="hm">Ured</th><th className="r">Iznos</th><th>Status</th></tr></thead>
-          <tbody>{ponude.map((p) => <tr key={p.id} className="link" onClick={() => otvori(p.id)}><td><b>{p.broj}</b>{p.vrsta && <div className="small muted">{DODATNO[p.vrsta].naziv}{projekti.some((x) => x.id === p.projektId) ? ' · projekt ' + (projekti.find((x) => x.id === p.projektId).brojProjekta || 'bez broja') : ''}</div>}</td><td className="hm">{p.datum?.split('-').reverse().join('.')}.</td><td>{p.narucitelj || '—'}</td><td className="hm">{[p.cestice && 'k.č. ' + p.cestice, p.ko && 'k.o. ' + p.ko].filter(Boolean).join(', ')}</td><td className="hm">{p.ured}</td><td className="r">{iznos(ukupnoPonude(p))} €</td><td><span className={'pill p-' + p.status}>{STATUS_PONUDE[p.status]}</span></td></tr>)}</tbody></table>}
+        <table><thead><tr><th>Broj</th><th className="hm">Datum</th><th>Naručitelj</th><th className="hm">Lokacija</th><th className="hm">Ured</th><th className="r">Iznos</th><th>Status</th><th /></tr></thead>
+          <tbody>{ponude.map((p) => <tr key={p.id} className="link" onClick={() => otvori(p.id)}><td><b>{p.broj}</b>{p.vrsta && <div className="small muted">{DODATNO[p.vrsta].naziv}{projekti.some((x) => x.id === p.projektId) ? ' · projekt ' + (projekti.find((x) => x.id === p.projektId).brojProjekta || 'bez broja') : ''}</div>}</td><td className="hm">{p.datum?.split('-').reverse().join('.')}.</td><td>{p.narucitelj || '—'}</td><td className="hm">{[p.cestice && 'k.č. ' + p.cestice, p.ko && 'k.o. ' + p.ko].filter(Boolean).join(', ')}</td><td className="hm">{p.ured}</td><td className="r">{iznos(ukupnoPonude(p))} €</td><td><span className={'pill p-' + p.status}>{STATUS_PONUDE[p.status]}</span></td><td className="r">{p.status === 'nacrt' && (p.vrsta ? !uProjektu(p, projekti.find((x) => x.id === p.projektId)) : !p.projektId) && <button className="x" title="Obriši nacrt" aria-label={'Obriši nacrt ' + p.broj} onClick={(e) => { e.stopPropagation(); obrisiPonudu(p, ponude, projekti).catch(() => {}); }}>×</button>}</td></tr>)}</tbody></table>}
     </>
   );
 }
@@ -265,7 +286,7 @@ export function Ponuda({ po, ponude = [], projekti = [], investitori, suradnici,
             <button className="primary" onClick={() => spremiP().catch(() => {})}>Spremi</button>
             {vezan ? <><button onClick={() => spremiP().then(() => otvoriProjekt(vezan.id))}>Otvori projekt</button>{prihvacena ? <button className="x" onClick={() => dodatna(ponistiDodatnu(d, vezan))}>Poništi prihvaćanje</button> : <button onClick={() => dodatna(prihvatiDodatnu(d, vezan)).then((r) => r?.ponuda && otvoriProjekt(vezan.id))}>Prihvaćena → dodaj u projekt</button>}</> : d.projektId && !projekti.some((x) => x.id === d.projektId) ? <span className="muted">Projekt iz ove ponude je obrisan. Možete ga vratiti u Postavkama.</span> : d.projektId ? <button onClick={() => otvoriProjekt(d.projektId)}>Otvori projekt {d.broj}</button> : <button onClick={uProjekt}>Prihvaćena → napravi projekt</button>}
             <span className="sp" />
-            {(d.vrsta ? !prihvacena : !d.projektId) && <button onClick={() => confirm('Obrisati ponudu ' + d.broj + '?') && obrisi('ponude', d.id).then(natrag)}>Obriši ponudu</button>}
+            {(d.vrsta ? !prihvacena : !d.projektId) && <button onClick={() => obrisiPonudu({ ...d, status: po.status, broj: po.broj }, ponude, projekti).then((ok) => ok && natrag()).catch(() => {})}>Obriši ponudu</button>}
           </div>
           <Povijest dokument={d.id} />
         </div>
