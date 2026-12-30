@@ -44,7 +44,7 @@ export function obrociIzDinamike(oznaka, iznos) {
 // Broj projekta (vlastita numeracija ureda); broj ponude ostaje u polju "broj"
 export const brojP = (p) => p.brojProjekta || '';
 export const oznakaP = (p) => (p.brojProjekta ? p.brojProjekta : 'bez broja');
-// Oblik: prefiks ureda, redni broj i godina, npr. a534-118/2026 ili bl-37/26 (stariji zapisi mogu biti bez prefiksa)
+// Oblik: prefiks ureda, redni broj i godina, npr. a534-118/2026 ili bl-37/2026 (stariji zapisi mogu biti bez prefiksa ili s dvije znamenke godine)
 const dijelovi = (b) => { const m = String(b || '').trim().match(/^(?:([a-z]+\d*)-)?(\d+)\s*\/\s*(\d{4}|\d{2})$/i); return m ? { prefiks: (m[1] || '').toLowerCase(), n: +m[2], god: m[3] } : null; };
 const kljuc = (b) => { const d = dijelovi(b); return d ? (+d.god + (d.god.length === 2 ? 2000 : 0)) * 100000 + d.n : 0; };
 export const sortProjekti = (l) => l.sort((x, y) => kljuc(y.brojProjekta) - kljuc(x.brojProjekta) || kljuc(y.broj) - kljuc(x.broj));
@@ -52,7 +52,7 @@ export const sortProjekti = (l) => l.sort((x, y) => kljuc(y.brojProjekta) - klju
 export const PREFIKS = { Aksilap534: 'a534', 'Studio Bokalab': 'bl' };
 export function sljedeciBrojProjekta(projekti, ured, godina = new Date().getFullYear()) {
   const pf = PREFIKS[ured], niz = projekti.map((p) => dijelovi(p.brojProjekta)).filter((d) => d && d.prefiks === pf).sort((a, b) => b.n - a.n);
-  return pf + '-' + ((niz[0]?.n || 0) + 1) + '/' + (niz[0]?.god.length === 2 ? String(godina).slice(2) : godina); // godina u obliku koji ured već koristi
+  return pf + '-' + ((niz[0]?.n || 0) + 1) + '/' + godina;
 }
 const sazmi = (b) => { const d = dijelovi(b); return d ? d.prefiks + '-' + d.n : String(b || '').trim().toLowerCase(); };
 // Projekt koji već ima isti redni broj u istom uredu, bez obzira na godinu
