@@ -113,3 +113,4 @@ ul.dash { list-style: '- '; }
 button.opasno { color: #A3352B; border-color: #E3BDB8; } button.opasno:hover { background: #F6E0DD; } tr.ceka td { background: #FFF8E8; } .za-fakt { color: #8A5A00; }
 .po-m2 { white-space: nowrap; min-width: 92px; }
 .nova-faza { font-weight: 600; cursor: pointer; margin: 6px 0; }
+.stavka-int { border-bottom: 1px solid #EEECE6; padding: 4px 0 8px; } .stavka-int textarea { width: 100%; }

@@ -184,7 +184,7 @@ export function Ponuda({ po, ponude = [], projekti = [], investitori, suradnici,
           setTimeout(() => {
             setD((x) => { spremiP(x); return x; });
             const el = document.querySelector('.dokument .ispis-sadrzaj');
-            preuzmiPdf({ html: el ? el.innerHTML : '', ured: d.ured, uredPodaci: URED_PODACI[d.ured], kontakti: TEL, potpisi, naslov: 'Ponuda ' + d.broj }, 'Ponuda ' + d.broj.replace('/', '_') + (d.vrsta ? ' - ' + DODATNO[d.vrsta].naziv.toLowerCase() : '') + ' - ' + (d.narucitelj || 'naručitelj') + '.pdf')
+            preuzmiPdf({ html: el ? el.innerHTML : '', ured: d.ured, uredPodaci: URED_PODACI[d.ured], kontakti: TEL, potpisi, krajZajedno: !!d.vrsta, naslov: 'Ponuda ' + d.broj }, 'Ponuda ' + d.broj.replace('/', '_') + (d.vrsta ? ' - ' + DODATNO[d.vrsta].naziv.toLowerCase() : '') + ' - ' + (d.narucitelj || 'naručitelj') + '.pdf')
               .catch((e) => alert('PDF nije napravljen: ' + e.message)).finally(() => setPdfRadi(false));
           }, 300);
         }}>{pdfRadi ? 'Izrađujem PDF…' : 'Preuzmi PDF'}</button>
@@ -219,14 +219,14 @@ export function Ponuda({ po, ponude = [], projekti = [], investitori, suradnici,
             <label><span>Čestica / čestice (k.č.)</span><input value={d.cestice} onChange={(e) => ch('cestice', e.target.value)} placeholder="npr. 2036/2 i 2036/1" /></label>
             <label><span>Katastarska općina (k.o.)</span><input value={d.ko} onChange={(e) => ch('ko', e.target.value)} placeholder="npr. Gornji Stenjevec" /></label>
             <label><span>Lokacija</span><input value={d.lokacija} onChange={(e) => ch('lokacija', e.target.value)} placeholder="npr. u Ulici Dubje (Perjavica, Zagreb)" /></label>
-            <label><span>{d.vrsta === 'interijer' ? 'Površina interijera (m²)' : 'Pretpostavljena površina građevine (m²)'}</span><input type="number" value={d.povrsina} onChange={(e) => ch('povrsina', e.target.value)} /></label>
+            <label><span>{d.vrsta === 'interijer' ? 'Netto površina interijera (m²)' : 'Pretpostavljena površina građevine (m²)'}</span><input type="number" value={d.povrsina} onChange={(e) => ch('povrsina', e.target.value)} /></label>
             {(d.bazeni || []).map((b, i) => (
               <label key={i}><span>Pretpostavljena površina bazena{(d.bazeni.length > 1) ? ' ' + (i + 1) : ''} (m²)</span>
                 <span className="row" style={{ margin: 0 }}><input type="number" value={b.povrsina} onChange={(e) => ch('bazeni', d.bazeni.map((x, j) => (j === i ? { ...x, povrsina: e.target.value } : x)))} />
                   <button className="x" title="Ukloni bazen" onClick={() => ch('bazeni', d.bazeni.filter((_, j) => j !== i))}>×</button></span></label>))}
             {!d.vrsta && <div><button className="link-btn small" onClick={() => ch('bazeni', [...(d.bazeni || []), { povrsina: '' }])}>+ dodaj bazen</button></div>}
           </div>
-          {d.vrsta ? <CijeneDodatne d={d} setD={(f) => { setD(f); setOk(''); }} poM2={poM2} /> : <><h3>Faze i cijene</h3>
+          {d.vrsta ? <CijeneDodatne struke={[...new Set(['Statika', 'Elektro', 'ViK', 'Strojarstvo', ...suradnici.map((x) => x.struka)])]} d={d} setD={(f) => { setD(f); setOk(''); }} poM2={poM2} /> : <><h3>Faze i cijene</h3>
           <div className="row">{Object.keys(STAVKE).map((o) => <label key={o} className="chk"><input type="checkbox" checked={d.faze.includes(o)} onChange={() => toggleFaza(o)} /> {o} · {NAZIV_SAZETAK[o]}</label>)}</div>
           <div className="row">
             <label className="chk"><input type="checkbox" checked={d.prikaziM2 !== false} onChange={(e) => ch('prikaziM2', e.target.checked)} /> prikaži cijenu po m² u sažetom izračunu</label>

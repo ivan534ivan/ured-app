@@ -4,7 +4,7 @@ import htmlToPdfmake from 'html-to-pdfmake';
 const SIVA = '#444444';
 
 // Pretvara HTML ponude (s ručnim izmjenama) u pdfmake definiciju dokumenta.
-export function definicijaPdf({ html, ured, uredPodaci, kontakti, potpisi, naslov, win }) {
+export function definicijaPdf({ html, ured, uredPodaci, kontakti, potpisi, naslov, krajZajedno, win }) {
   const w = win || window;
   const kont = w.document.createElement('div');
   kont.innerHTML = html;
@@ -43,6 +43,9 @@ export function definicijaPdf({ html, ured, uredPodaci, kontakti, potpisi, naslo
   const potpisKol = (img, ime) => ({ width: '*', stack: [img ? { image: img, fit: [125, 62], alignment: 'center' } : { text: ' ', margin: [0, 40, 0, 0] }, { text: ime, alignment: 'center' }] });
   const potpisBlok = { unbreakable: true, margin: [0, 16, 0, 0], columns: [potpisKol(potpisi?.ivan, 'Ivan Petričec, dipl.ing.arh.'), { width: 120, stack: pecat ? [{ image: pecat, fit: [88, 48], alignment: 'center' }] : [] }, potpisKol(potpisi?.marko, 'Marko Paliska, mag.ing.arh.')] };
 
+  // zadnja točka (rok valjanosti) i potpisi ostaju na istoj stranici, da potpisi ne ostanu sami
+  const kraj = krajZajedno && !potpisPrijelom && lista.length > 1 && !lista[lista.length - 1].pageBreak ? { unbreakable: true, stack: [lista.pop(), { ...potpisBlok, unbreakable: undefined }] } : potpisBlok;
+
   const logo = ured === 'Aksilap534'
     ? { text: [{ text: 'aksilap' }, { text: '534', bold: true }, { text: ' d.o.o.' }], fontSize: 18 }
     : { text: [{ text: 'studio' }, { text: 'bokalab', bold: true }, { text: ' j.d.o.o.' }], fontSize: 18 };
@@ -68,7 +71,7 @@ export function definicijaPdf({ html, ured, uredPodaci, kontakti, potpisi, naslo
         { columns: [{ width: '*', fontSize: 6.5, color: SIVA, margin: [0, 3, 0, 0], stack: [...uredPodaci.footer] }, { width: 40, text: str + '/' + uk, fontSize: 7, color: SIVA, alignment: 'right', margin: [0, 3, 0, 0] }] }
       ]
     }),
-    content: [...lista, potpisPrijelom ? { ...potpisBlok, pageBreak: 'before' } : potpisBlok]
+    content: [...lista, potpisPrijelom ? { ...potpisBlok, pageBreak: 'before' } : kraj]
   };
 }
 
