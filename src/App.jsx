@@ -186,7 +186,7 @@ function Projekti({ projekti, invMap, otvori }) {
   const bezBroja = projekti.filter((p) => !p.brojProjekta);
   const [ured, setUred] = useState('');
   const [q, setQ] = useState('');
-  const lst = projekti.filter((p) => (!ured || uUredu(p, ured)) && (!q || (brojP(p) + ' ' + p.broj + ' ' + p.naziv + ' ' + (invMap[p.investitorId]?.ime || '')).toLowerCase().includes(q.toLowerCase())));
+  const lst = projekti.filter((p) => (!ured || p.nositelj === ured) && (!q || (brojP(p) + ' ' + p.broj + ' ' + p.naziv + ' ' + (invMap[p.investitorId]?.ime || '')).toLowerCase().includes(q.toLowerCase())));
   return (
     <>
       <h1>Projekti</h1>
