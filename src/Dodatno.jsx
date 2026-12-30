@@ -32,11 +32,36 @@ export const ukupnoDodatno = (po) => DODATNO[po.vrsta].ukupno(po);
 export const uProjektu = (po, p) => !!p && p.faze.some((f) => f.ponudaId === po.id);
 const bez = ({ id, ...x }) => x;
 
-// Podaci naručitelja i građevine iz projekta, njegova investitora i ponude iz koje je projekt nastao
+// Podaci o građevini i lokaciji čuvaju se u projektu; ako ih nema, uzimaju se iz ponude iz koje je projekt nastao
+const POLJA_LOKACIJE = [['gradjevina', 'Građevina', 'obiteljske kuće (stambene namjene)'], ['cestice', 'Čestica / čestice (k.č.)', 'npr. 2036/2 i 2036/1'], ['ko', 'Katastarska općina (k.o.)', 'npr. Gornji Stenjevec'], ['lokacija', 'Lokacija', 'npr. u Ulici Dubje (Perjavica, Zagreb)'], ['povrsina', 'Površina građevine (m²)', '']];
+export const izvornaPonuda = (p, ponude) => (ponude || []).find((x) => !x.vrsta && x.projektId === p.id) || (ponude || []).find((x) => !x.vrsta && p.broj && x.broj === p.broj);
+export function lokacijaProjekta(p, ponude) {
+  const o = izvornaPonuda(p, ponude) || {};
+  const r = Object.fromEntries(POLJA_LOKACIJE.map(([k]) => [k, p[k] ?? o[k] ?? '']));
+  if (!r.lokacija && p.lokacija === undefined) r.lokacija = (String(p.naziv || '').match(/\(([^()]+)\)\s*$/) || [])[1] || '';
+  return r;
+}
+export const lokacijaIzPonude = (po) => Object.fromEntries(POLJA_LOKACIJE.filter(([k]) => k !== 'povrsina' || po.vrsta !== 'interijer').map(([k]) => [k, po[k] ?? '']));
+// Projekt dopunjen podacima iz ponude (samo prazna polja), ili null ako nema što dopuniti
+export function dopuniProjekt(p, po) {
+  const novo = Object.entries(lokacijaIzPonude(po)).filter(([k, v]) => String(v).trim() && !String(p[k] ?? '').trim());
+  return novo.length ? { ...p, ...Object.fromEntries(novo) } : null;
+}
+export function LokacijaProjekta({ p, ponude, set }) {
+  const l = lokacijaProjekta(p, ponude);
+  const sazetak = [l.cestice && 'k.č. ' + l.cestice, l.ko && 'k.o. ' + l.ko, l.lokacija].filter(Boolean).join(', ');
+  return (
+    <details className="card lokacija"><summary><b>Lokacija i građevina</b> <span className="muted">{sazetak || 'nije upisano'}{!l.cestice && sazetak ? ' · čestica nije upisana' : ''}</span></summary>
+      <div className="form">{POLJA_LOKACIJE.map(([k, naslov, pr]) => <label key={k}><span>{naslov}</span><input key={l[k]} type={k === 'povrsina' ? 'number' : 'text'} defaultValue={l[k]} placeholder={pr} onBlur={(e) => { const v = e.target.value.trim(); if (v !== String(l[k])) set((x) => { x[k] = v; }); }} /></label>)}
+        <p className="muted small">Ovi se podaci sami upisuju u ponude za stručni nadzor i interijer.</p></div></details>
+  );
+}
+
+// Podaci naručitelja i građevine za ponudu vezanu uz projekt
 export function izProjekta(p, investitori, ponude) {
-  const i = investitori.find((x) => x.id === p.investitorId), o = ponude.find((x) => !x.vrsta && x.projektId === p.id);
-  const r = { projektId: p.id, investitorId: p.investitorId || '', narucitelj: i?.ime || o?.narucitelj || '', adresa: i?.adresa || o?.adresa || '', mob: i?.tel || o?.mob || '', mail: i?.email || o?.mail || '' };
-  if (o) ['gradjevina', 'cestice', 'ko', 'lokacija', 'povrsina'].forEach((k) => { r[k] = o[k] ?? ''; });
+  const i = investitori.find((x) => x.id === p.investitorId), o = izvornaPonuda(p, ponude);
+  const r = { projektId: p.id, investitorId: p.investitorId || '', narucitelj: i?.ime || o?.narucitelj || '', adresa: i?.adresa || o?.adresa || '', mob: i?.tel || o?.mob || '', mail: i?.email || o?.mail || '', ...lokacijaProjekta(p, ponude) };
+  if (!r.gradjevina) delete r.gradjevina;
   return r;
 }
 
@@ -49,7 +74,7 @@ export async function prihvatiDodatnu(po, p) {
   const g = DODATNO[po.vrsta].greska(po);
   if (g) return { greska: g };
   if (!confirm('Investitor je prihvatio ponudu ' + po.broj + ' (' + eur(ukupnoDodatno(po)) + ')? Dodaje se u faze i naplatu projekta „' + p.naziv + '”.')) return {};
-  if (!uProjektu(po, p)) await spremi('projekti', p.id, bez({ ...p, faze: [...p.faze, ...fazeDodatne(po, p.id, p.faze)] }));
+  if (!uProjektu(po, p)) await spremi('projekti', p.id, bez({ ...(dopuniProjekt(p, po) || p), faze: [...p.faze, ...fazeDodatne(po, p.id, p.faze)] }));
   const x = { ...po, status: 'prihvacena' };
   await spremi('ponude', po.id, bez(x));
   return { ponuda: x };

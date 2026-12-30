@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { spremi, obrisi } from './firebase.js';
 import { uid, FAZE, sljedeciBrojProjekta, iznos, idPonude } from './calc.js';
-import { DODATNO, ukupnoDodatno, uProjektu, izProjekta, fazeDodatne, prihvatiDodatnu, ponistiDodatnu, CijeneDodatne, TekstDodatne, opcijaProjekta } from './Dodatno.jsx';
+import { DODATNO, ukupnoDodatno, uProjektu, izProjekta, fazeDodatne, prihvatiDodatnu, ponistiDodatnu, CijeneDodatne, TekstDodatne, lokacijaIzPonude, dopuniProjekt, opcijaProjekta } from './Dodatno.jsx';
 import { preuzmiPdf } from './pdf.js';
 
 // ---------- podaci ureda (zaglavlje i podnožje ponude) ----------
@@ -119,7 +119,13 @@ export function Ponuda({ po, ponude = [], projekti = [], investitori, suradnici,
   const [pdfRadi, setPdfRadi] = useState(false);
   useEffect(() => setD(po), [po.id]);
   const ch = (k, v) => { setD((x) => ({ ...x, [k]: v })); setOk(''); };
-  const spremiP = (x = d) => spremi('ponude', x.id, bez(x)).then(() => setOk('Spremljeno.'));
+  const spremiP = async (x = d) => {
+    await spremi('ponude', x.id, bez(x));
+    // čestica i lokacija upisane u ponudi za nadzor ili interijer dopunjuju projekt, da ih ne treba ponovno upisivati
+    const p = x.vrsta && projekti.find((y) => y.id === x.projektId), dop = p && dopuniProjekt(p, x);
+    if (dop) await spremi('projekti', p.id, bez(dop));
+    setOk('Spremljeno.');
+  };
 
   const odaberiInv = (id) => { const i = investitori.find((y) => y.id === id); setD((x) => ({ ...x, investitorId: id, ...(i ? { narucitelj: i.ime, adresa: i.adresa || x.adresa, mob: i.tel || x.mob, mail: i.email || x.mail } : {}) })); };
   const toggleFaza = (o) => setD((x) => {
@@ -154,7 +160,7 @@ export function Ponuda({ po, ponude = [], projekti = [], investitori, suradnici,
       return { id: pid + 'f' + o, oznaka: o, naziv: FAZE[o][0], pravilnik: FAZE[o][1], iznos: iz, status: 0, rok: '', suradnici: Object.entries(sur).map(([struka, iznos]) => ({ struka, iznos, suradnikId: '' })), obroci };
     });
     const naziv = d.narucitelj + (d.lokacija ? ' (' + d.lokacija.replace(/^(u|na)\s+/i, '') + ')' : '');
-    await spremi('projekti', pid, { brojProjekta: sljedeciBrojProjekta(projekti), broj: d.broj, naziv, vrsta: d.vrsta || 'projektiranje', nositelj: d.ured, investitorId: invId || '', napomena: 'Iz ponude ' + d.broj + ' (aplikacija).', faze, zadaci: [], ...(d.projektniZadatak ? { projektniZadatak: d.projektniZadatak } : {}) });
+    await spremi('projekti', pid, { brojProjekta: sljedeciBrojProjekta(projekti), broj: d.broj, naziv, vrsta: d.vrsta || 'projektiranje', nositelj: d.ured, investitorId: invId || '', napomena: 'Iz ponude ' + d.broj + ' (aplikacija).', faze, zadaci: [], ...lokacijaIzPonude(d), ...(d.projektniZadatak ? { projektniZadatak: d.projektniZadatak } : {}) });
     const x = { ...d, status: 'prihvacena', projektId: pid, investitorId: invId || '' };
     setD(x); await spremiP(x); otvoriProjekt(pid);
   };

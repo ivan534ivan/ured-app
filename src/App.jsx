@@ -4,7 +4,7 @@ import { Postavke } from './Postavke.jsx';
 import { DOZVOLJENI, UREDI } from './config.js';
 import { brojP, oznakaP, sortProjekti, sljedeciBrojProjekta, eur, zbroj, surFaze, fakturiranoFaze, uid, STATUS_IZRADE, STATUS_RATE, SLJEDECI, FAZE, obrociIzDinamike, ovajMjesec, dioUreda, uUredu, uredFaze, idPonude } from './calc.js';
 import { Nadzori } from './Nadzor.jsx';
-import { DODATNO, DodatnaUProjektu, ukupnoDodatno } from './Dodatno.jsx';
+import { DODATNO, DodatnaUProjektu, LokacijaProjekta, ukupnoDodatno } from './Dodatno.jsx';
 const seedSuradnici = []; // jednokratni uvoz obavljen 2026-12-21
 import { Suradnici, Suradnik, vazeca } from './Suradnici.jsx';
 import { Ponude, Ponuda, novaDodatna, STATUS_PONUDE } from './Ponude.jsx';
@@ -204,6 +204,7 @@ function Projekt({ p, ponude, otvoriPonudu, sviProjekti = [], suradnici, investi
         <span>Nositelj:</span>
         <select value={p.nositelj} onChange={(e) => set((k) => (k.nositelj = e.target.value))}>{UREDI.map((u) => <option key={u}>{u}</option>)}</select>
       </div>
+      <LokacijaProjekta p={p} ponude={ponude} set={set} />
       <div className="tabs"><button className={tab === 'faze' ? 'tab on' : 'tab'} onClick={() => setTab('faze')}>Faze i zadaci</button><button className={tab === 'naplata' ? 'tab on' : 'tab'} onClick={() => setTab('naplata')}>Naplata</button><button className={tab === 'zadatak' ? 'tab on' : 'tab'} onClick={() => setTab('zadatak')}>Projektni zadatak</button></div>
       {tab === 'zadatak' ? <ZadatakProjekta p={p} set={set} otvoriAnalizu={otvoriAnalizu} /> : tab === 'faze' ? <Faze p={p} set={set} suradnici={suradnici} ponude={ponude} investitori={investitori} otvoriPonudu={otvoriPonudu} /> : <Naplata p={p} s={s} set={set} suradnici={suradnici} />}
       <h3>Napomena</h3>
