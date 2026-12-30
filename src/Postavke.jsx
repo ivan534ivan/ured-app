@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { spremi, obrisi } from './firebase.js';
+import { spremi, spremiZajedno, postaviPolje } from './firebase.js';
+import { Povijest, Kontrola } from './Zastita.jsx';
 import { oznakaP, eur, zbroj } from './calc.js';
 
 const SLOTOVI = [['ivan', 'Potpis – Ivan Petričec'], ['marko', 'Potpis – Marko Paliska'], ['pecatAksilap', 'Pečat – Aksilap534'], ['pecatBokalab', 'Pečat – Studio Bokalab']];
@@ -15,11 +16,11 @@ const ucitaj = (file) => new Promise((res, rej) => {
   r.onerror = rej; r.readAsDataURL(file);
 });
 
-export function Postavke({ potpisi, izvoz, obrisani = [], ponude = [], zauzeti = [] }) {
+export function Postavke({ user, sviProjekti = [], potpisi, izvoz, obrisani = [], ponude = [], zauzeti = [] }) {
   const [poruka, setPoruka] = useState('');
   const postavi = async (k, file) => {
     if (!file) return;
-    try { const data = await ucitaj(file); await spremi('postavke', 'potpisi', { ...(potpisi || {}), [k]: data }); setPoruka('Spremljeno.'); }
+    try { const data = await ucitaj(file); await postaviPolje('postavke', 'potpisi', k, data); setPoruka('Spremljeno.'); }
     catch (e) { setPoruka('Greška: ' + e.message); }
   };
   // broj obrisanog projekta mogao je u međuvremenu dobiti drugi projekt
@@ -28,11 +29,11 @@ export function Postavke({ potpisi, izvoz, obrisani = [], ponude = [], zauzeti =
   const zauvijek = async (p) => {
     if (!confirm('Trajno obrisati „' + p.naziv + '”? Podaci o naplati i zadacima ne mogu se vratiti.')) return;
     try {
-      for (const { id, ...po } of ponude.filter((x) => x.projektId === p.id)) await spremi('ponude', id, { ...po, projektId: '' });
-      await obrisi('projekti', p.id); setPoruka('Projekt je trajno obrisan.');
+      await spremiZajedno([...ponude.filter((x) => x.projektId === p.id).map(({ id, ...po }) => ({ kolekcija: 'ponude', id, podaci: { ...po, projektId: '' } })),
+        { kolekcija: 'projekti', id: p.id, brisi: true, verzija: p.verzija }]); setPoruka('Projekt je trajno obrisan.');
     } catch (e) { setPoruka('Greška: ' + e.message); }
   };
-  const ukloni = (k) => { const x = { ...(potpisi || {}) }; delete x[k]; spremi('postavke', 'potpisi', x); };
+  const ukloni = (k) => postaviPolje('postavke', 'potpisi', k, undefined).catch((e) => setPoruka('Greška: ' + e.message));
   return (
     <>
       <h1>Postavke</h1>
@@ -49,8 +50,12 @@ export function Postavke({ potpisi, izvoz, obrisani = [], ponude = [], zauzeti =
       <h2>Obrisani projekti</h2>
       {obrisani.length === 0 ? <p className="muted">Nema obrisanih projekata.</p> :
         <table><tbody>{obrisani.map((p) => <tr key={p.id}><td><b>{oznakaP(p)}</b> · {p.naziv}<div className="muted small">obrisano {new Date(p.obrisano).toLocaleDateString('hr-HR')}</div></td><td className="r">{eur(zbroj(p).ugovoreno)}</td><td className="r"><button onClick={() => vrati(p)}>Vrati</button> <button className="opasno" onClick={() => zauvijek(p)}>Trajno obriši</button></td></tr>)}</tbody></table>}
+      <Kontrola projekti={sviProjekti} user={user} />
+      <h2>Povijest promjena</h2>
+      <p className="muted">Zadnjih 100 promjena iznosa, statusa i cijena. Povijest jednog projekta ili ponude vidite na dnu njihove stranice.</p>
+      <Povijest otvoreno />
       <h2>Sigurnosna kopija</h2>
-      <p className="muted">Preuzima sve podatke (projekti, investitori, suradnici, ponude) u jednu datoteku. Preporuka: jednom mjesečno.</p>
+      <p className="muted">Preuzima sve podatke (projekti, investitori, suradnici, ponude, analize i povijest promjena) u jednu datoteku. Preporuka: jednom mjesečno.</p>
       <button onClick={izvoz}>Preuzmi sigurnosnu kopiju</button>
     </>
   );

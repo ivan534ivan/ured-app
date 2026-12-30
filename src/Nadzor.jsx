@@ -1,5 +1,6 @@
-import { eur, uid, STATUS_RATE, SLJEDECI, mjesecTekst, pomakniMjesec, ovajMjesec } from './calc.js';
+import { eur, uid, STATUS_RATE, mjesecTekst, pomakniMjesec, ovajMjesec } from './calc.js';
 import { UREDI } from './config.js';
+import { IznosObroka, BrojRacuna, StatusObroka, potvrdiUred } from './Zastita.jsx';
 
 // Stručni nadzor: zasebna stavka projekta (faza s oznakom SN) s jednim obrokom po mjesecu.
 const broj = (v) => +String(v).replace(',', '.') || 0;
@@ -52,16 +53,16 @@ function Nadzor({ p, f, izmijeni }) {
   return (
     <div className="card">
       <div className="row"><b>{f.naziv}</b><span className={'pill ' + (f.status === 3 ? 'placeno' : 'izdano')}>{f.status === 3 ? 'Završen' : 'U tijeku'}</span><span className="sp" />
-        <label className="small">Fakturira <select value={f.nositelj || p.nositelj} onChange={(e) => izmijeni((x) => (x.nositelj = e.target.value))}>{UREDI.map((u) => <option key={u}>{u}</option>)}</select></label>
+        <label className="small">Fakturira <select value={f.nositelj || p.nositelj} onChange={(e) => potvrdiUred(zbr(fakt), f.nositelj || p.nositelj, e.target.value) && izmijeni((x) => (x.nositelj = e.target.value))}>{UREDI.map((u) => <option key={u}>{u}</option>)}</select></label>
         <label className="small">Mjesečno <input className="num" type="number" step="0.01" key={f.mjesecno.cijena} defaultValue={f.mjesecno.cijena} onBlur={(e) => novaCijena(e.target.value)} /> €</label></div>
       <p className="muted small">Fakturirano {eur(zbr(fakt))} od predviđenih {eur(f.iznos)}. Promjena mjesečnog iznosa vrijedi za sve mjesece koji još nisu fakturirani.</p>
       <table><thead><tr><th>Mjesec</th><th className="r">Iznos</th><th>Broj računa</th><th>Status</th></tr></thead>
         <tbody>{f.obroci.map((o) => { const u = (fn) => izmijeni((x) => fn(x.obroci.find((y) => y.id === o.id))); const ceka = o.mjesec && o.mjesec <= sad && o.status === 'nije'; return (
           <tr key={o.id} className={ceka ? 'ceka' : ''}><td>{o.opis}{o.posto !== undefined && <span className="muted small"> · {o.posto} %{o.neaktivan ? ', bez aktivnosti' : ', produljenje'}</span>}{o.posto !== undefined && o.status === 'nije' && <button className="link-btn small" style={{ marginLeft: 8 }} onClick={() => u(promijeniAktivnost)}>{o.neaktivan ? 'ipak aktivno' : 'nema aktivnosti'}</button>}{ceka && <span className="small za-fakt"> za fakturiranje</span>}</td>
-            <td className="r"><input className="num" type="number" step="0.01" aria-label={'Iznos: ' + o.opis} key={o.iznos} defaultValue={o.iznos} onBlur={(e) => +e.target.value !== o.iznos && u((y) => (y.iznos = +e.target.value))} /></td>
-            <td><input defaultValue={o.racun} placeholder="—" aria-label={'Broj računa: ' + o.opis} onBlur={(e) => e.target.value !== o.racun && u((y) => (y.racun = e.target.value))} /></td>
-            <td><button className={'pill ' + o.status} onClick={() => u((y) => (y.status = SLJEDECI[y.status]))}>{STATUS_RATE[o.status]}</button>
-              <button className="x" title="Obriši stavku" aria-label={'Obriši: ' + o.opis} onClick={() => confirm('Obrisati „' + o.opis + '” (' + eur(o.iznos) + ')?') && izmijeni((x) => (x.obroci = x.obroci.filter((y) => y.id !== o.id)))}>×</button></td></tr>); })}</tbody></table>
+            <td className="r"><IznosObroka o={o} promijeni={(v) => u((y) => (y.iznos = v))} /></td>
+            <td><BrojRacuna o={o} promijeni={(v) => u((y) => (y.racun = v))} /></td>
+            <td><StatusObroka o={o} promijeni={(v) => u((y) => (y.status = v))} />
+              <button className="x" title="Obriši stavku" aria-label={'Obriši: ' + o.opis} onClick={() => confirm('Obrisati „' + o.opis + '” (' + eur(o.iznos) + ')?' + (o.status !== 'nije' ? '\n\nPažnja: stavka je već fakturirana (' + STATUS_RATE[o.status] + (o.racun ? ', račun ' + o.racun : '') + ') i nestat će iz zbroja.' : '')) && izmijeni((x) => (x.obroci = x.obroci.filter((y) => y.id !== o.id)))}>×</button></td></tr>); })}</tbody></table>
       <div className="row"><button onClick={dodajMjesec}>+ {mjesecTekst(sljedeci)}{postoNovog !== 100 ? ' (' + postoNovog + ' %)' : ''}</button><button onClick={dodajTrosak}>+ trošak</button>
         {f.status !== 3 && <button onClick={zavrsi}>Završi nadzor</button>}<span className="sp" /><button className="x" onClick={ukloni}>Ukloni nadzor</button></div>
     </div>

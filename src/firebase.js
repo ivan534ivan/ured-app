@@ -1,7 +1,8 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
-import { getFirestore, collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, writeBatch, getDocs } from 'firebase/firestore';
+import { getFirestore, collection, doc, onSnapshot, setDoc, getDocs, runTransaction, serverTimestamp, deleteField, query, where, orderBy, limit } from 'firebase/firestore';
 import { firebaseConfig } from './config.js';
+import { napraviSpremanje } from './spremanje.js';
 
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
@@ -14,18 +15,21 @@ export const naPromjenuKorisnika = (cb) => onAuthStateChanged(auth, cb);
 export const prati = (kolekcija, cb, err) =>
   onSnapshot(collection(db, kolekcija), (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), err);
 
-export const spremi = (kolekcija, id, podaci) => setDoc(doc(db, kolekcija, id), podaci);
-export const azuriraj = (kolekcija, id, podaci) => updateDoc(doc(db, kolekcija, id), podaci);
-export const obrisi = (kolekcija, id) => deleteDoc(doc(db, kolekcija, id));
+// Pisanje ide samo kroz transakciju: provjera verzije, podaci i povijest promjena zajedno (vidi spremanje.js)
+const transakcija = (fn) => runTransaction(db, (t) => fn({
+  citaj: async (k, id) => { const s = await t.get(doc(db, k, id)); return s.exists() ? s.data() : null; },
+  pisi: (k, id, x) => t.set(doc(db, k, id), x),
+  brisi: (k, id) => t.delete(doc(db, k, id)),
+  sada: serverTimestamp
+}));
+export const { spremi, obrisi, spremiZajedno } = napraviSpremanje(transakcija, () => auth.currentUser?.email || '');
+// Male postavke bez provjere verzije: mijenja se samo zadano polje (undefined ga uklanja)
+export const postaviPolje = (kolekcija, id, polje, vrijednost) => setDoc(doc(db, kolekcija, id), { [polje]: vrijednost === undefined ? deleteField() : vrijednost }, { merge: true });
 
-export async function uveziPocetno(seed) {
-  const postojeci = await getDocs(collection(db, 'projekti'));
-  if (!postojeci.empty) throw new Error('Baza već sadrži projekte. Uvoz je moguć samo u praznu bazu.');
-  const batch = writeBatch(db);
-  seed.investitori.forEach(({ id, ...x }) => batch.set(doc(db, 'investitori', id), x));
-  seed.projekti.forEach(({ id, ...x }) => batch.set(doc(db, 'projekti', id), x));
-  await batch.commit();
-}
+const redoslijed = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) })).map((x) => ({ ...x, vrijeme: x.vrijeme?.toDate ? x.vrijeme.toDate().toISOString() : x.vrijeme })).sort((a, b) => (a.vrijeme < b.vrijeme ? 1 : -1));
+export const pratiPovijest = (dokument, cb, err) =>
+  onSnapshot(dokument ? query(collection(db, 'povijest'), where('dokument', '==', dokument)) : query(collection(db, 'povijest'), orderBy('vrijeme', 'desc'), limit(100)), (snap) => cb(redoslijed(snap)), err);
+export const dohvati = async (kolekcija) => redoslijed(await getDocs(collection(db, kolekcija)));
 
 export const pratiDokument = (kolekcija, id, cb, err) =>
   onSnapshot(doc(db, kolekcija, id), (d) => cb(d.exists() ? d.data() : null), err);

@@ -1,0 +1,68 @@
+// Provjere izračuna. Ako ijedna ne prođe, nova verzija se ne može izgraditi ni objaviti.
+import { describe, expect, test, vi } from 'vitest';
+vi.mock('../src/firebase.js', () => ({}));
+vi.mock('../src/pdf.js', () => ({}));
+import { zbroj, dioUreda, obrociIzDinamike, sljedeciBrojProjekta, idPonude, pomakniMjesec } from '../src/calc.js';
+import { novaPonuda, ukupnoPonude, zbrojFaze, fazeIzPonude, novaDodatna, URED_PODACI } from '../src/Ponude.jsx';
+import { fazaNadzora, ukupnoNadzor } from '../src/Nadzor.jsx';
+import { fazeDodatne, ukupnoDodatno } from '../src/Dodatno.jsx';
+import { faktorCijene, postotakCijene, novaAnaliza, KVALITETA } from '../src/analiza-podaci.js';
+
+const suma = (l) => Math.round(l.reduce((a, x) => a + x.iznos, 0) * 100) / 100;
+
+describe('obroci', () => {
+  test('zbroj obroka uvijek je jednak iznosu faze, na cent', () => {
+    for (const o of ['A', 'B', 'C', 'D', 'E', 'X']) for (const iz of [0.01, 33.33, 100.01, 999.99, 2150, 12550.55, 7777.77]) expect(suma(obrociIzDinamike(o, iz))).toBe(iz);
+  });
+  test('faza A dijeli se 75/25', () => expect(obrociIzDinamike('A', 2150).map((o) => o.iznos)).toEqual([1612.5, 537.5]));
+});
+
+describe('zbroj projekta', () => {
+  const p = { nositelj: 'Aksilap534', faze: [
+    { iznos: 1000, suradnici: [{ iznos: 250 }], obroci: [{ iznos: 600, status: 'placeno' }, { iznos: 400, status: 'izdano' }] },
+    { iznos: 500, nositelj: 'Studio Bokalab', obroci: [{ iznos: 500, status: 'nije' }] }] };
+  test('ugovoreno, fakturirano, naplaćeno, preostalo i suradnici', () => expect(zbroj(p)).toEqual({ ugovoreno: 1500, fakturirano: 1000, naplaceno: 600, suradnici: 250, naplSur: 150, preostalo: 900 }));
+  test('iznosi se dijele po uredu koji fakturira', () => {
+    expect(zbroj(dioUreda(p, 'Aksilap534')).ugovoreno).toBe(1000);
+    expect(zbroj(dioUreda(p, 'Studio Bokalab')).ugovoreno).toBe(500);
+  });
+});
+
+describe('ponuda za projekt', () => {
+  const po = { id: 'po', ...novaPonuda([], 'Aksilap534') };
+  test('predložak za 200 m² iznosi 12.550 €', () => expect(ukupnoPonude(po)).toBe(12550));
+  test('projekt iz ponude ima isti ukupni iznos i nijedan obrok nije fakturiran', () => {
+    const faze = fazeIzPonude(po, 'p');
+    faze.forEach((f) => { expect(suma(f.obroci)).toBe(zbrojFaze(po, f.oznaka)); });
+    expect(zbroj({ faze })).toMatchObject({ ugovoreno: 12550, fakturirano: 0, naplaceno: 0 });
+  });
+  test('PDV obračunava samo Aksilap534', () => { expect(URED_PODACI.Aksilap534.pdv).toBe(true); expect(URED_PODACI['Studio Bokalab'].pdv).toBe(false); });
+});
+
+describe('stručni nadzor', () => {
+  const d = { naziv: '', nositelj: 'Aksilap534', cijena: '300', od: '2026-11', mjeseci: 8, prijava: 100, izvjesce: 200, izvjesceGl: 200 };
+  test('8 mjeseci po 300 €, prijava i dva izvješća = 2.900 €', () => { expect(ukupnoNadzor(d)).toBe(2900); expect(fazaNadzora(d, 'p').iznos).toBe(2900); });
+  test('mjeseci prelaze u novu godinu', () => { expect(pomakniMjesec('2026-11', 2)).toBe('2027-01'); expect(fazaNadzora(d, 'p').obroci.filter((o) => o.mjesec).pop().mjesec).toBe('2027-06'); });
+});
+
+describe('interijer', () => {
+  test('stavke bez iznosa ne ulaze, ostale zadržavaju iznos', () => {
+    const po = { id: 'x', ...novaDodatna([], 'interijer', 'Studio Bokalab') };
+    po.stavke[0].iznos = 2500.55; po.stavke[3].iznos = 200;
+    const f = fazeDodatne(po, 'p');
+    expect(f.map((x) => x.oznaka)).toEqual(['INT 1', 'INT 2']);
+    expect(ukupnoDodatno(po)).toBe(2700.55);
+    f.forEach((x) => expect(suma(x.obroci)).toBe(x.iznos));
+  });
+});
+
+describe('analiza potreba', () => {
+  test('do 200 m² vrijedi paušal, iznad raste s površinom', () => { expect(faktorCijene(150)).toBe(1); expect(faktorCijene(300)).toBe(1.5); });
+  test('rekonstrukcija 10 % i zaštićeno područje 15 % se zbrajaju', () => expect(postotakCijene({ ...novaAnaliza(), zahvat: 'rekonstrukcija', zasticeno: 'da' })).toBe(25));
+  test('kvaliteta gradnje 1.500 i 1.800 €/m²', () => expect(KVALITETA.map((k) => k[1])).toEqual([1500, 1800]));
+});
+
+describe('brojevi', () => {
+  test('sljedeći broj projekta u godini', () => expect(sljedeciBrojProjekta([{ brojProjekta: '3/2026' }, { brojProjekta: '9/2025' }], 2026)).toBe('4/2026'));
+  test('nova ponuda ne može dobiti zapis postojeće', () => expect(idPonude([{ id: 'po-270-2026' }], '270/2026')).not.toBe('po-270-2026'));
+});

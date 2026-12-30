@@ -6,8 +6,23 @@ service cloud.firestore {
         && request.auth.token.email_verified == true
         && request.auth.token.email.lower() in ['ivan@aksilap534.hr', 'marko@aksilap534.hr'];
     }
-    match /{document=**} {
-      allow read, write: if dozvoljen();
+    // Svaka izmjena mora dobiti novu verziju: stara, još otvorena verzija aplikacije ne može pregaziti podatke
+    function novaVerzija() {
+      return request.resource.data.verzija is string
+        && request.resource.data.verzija != resource.data.get('verzija', '');
+    }
+
+    match /{kolekcija}/{id} {
+      allow read: if dozvoljen();
+      allow create, delete: if dozvoljen() && kolekcija != 'povijest';
+      allow update: if dozvoljen() && kolekcija != 'povijest'
+        && (!(kolekcija in ['projekti', 'ponude', 'suradnici', 'investitori', 'analize']) || novaVerzija());
+    }
+    // Povijest promjena može se samo dopisivati, pod vlastitim imenom i stvarnim vremenom
+    match /povijest/{id} {
+      allow create: if dozvoljen()
+        && request.resource.data.tko == request.auth.token.email
+        && request.resource.data.vrijeme == request.time;
     }
   }
 }

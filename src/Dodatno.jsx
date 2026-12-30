@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { spremi } from './firebase.js';
+import { spremi, spremiZajedno } from './firebase.js';
 import { eur, uid, iznos, fakturiranoFaze, ovajMjesec, oznakaP } from './calc.js';
 import { fazaNadzora, ukupnoNadzor, provjeriNadzor, postotak } from './Nadzor.jsx';
 
@@ -82,18 +82,19 @@ export async function prihvatiDodatnu(po, p) {
   const g = DODATNO[po.vrsta].greska(po);
   if (g) return { greska: g };
   if (!confirm('Investitor je prihvatio ponudu ' + po.broj + ' (' + eur(ukupnoDodatno(po)) + ')? Dodaje se u faze i naplatu projekta „' + p.naziv + '”.')) return {};
-  if (!uProjektu(po, p)) await spremi('projekti', p.id, bez({ ...(dopuniProjekt(p, po) || p), faze: [...p.faze, ...fazeDodatne(po, p.id, p.faze)] }));
-  const x = { ...po, status: 'prihvacena' };
-  await spremi('ponude', po.id, bez(x));
+  const x = { ...po, status: 'prihvacena' }, zapisi = [{ kolekcija: 'ponude', id: po.id, podaci: bez(x) }];
+  if (!uProjektu(po, p)) zapisi.push({ kolekcija: 'projekti', id: p.id, podaci: bez({ ...(dopuniProjekt(p, po) || p), faze: [...p.faze, ...fazeDodatne(po, p.id, p.faze)] }) });
+  await spremiZajedno(zapisi);
   return { ponuda: x };
 }
 export async function ponistiDodatnu(po, p) {
   const moje = p.faze.filter((f) => f.ponudaId === po.id), ids = moje.map((f) => f.id);
   if (moje.some((f) => fakturiranoFaze(f) > 0)) return { greska: 'Dio je već fakturiran, pa se prihvaćanje ne može poništiti.' };
   if (!confirm('Poništiti prihvaćanje ponude ' + po.broj + '? Njezine faze i zadaci uklanjaju se iz projekta.')) return {};
-  await spremi('projekti', p.id, bez({ ...p, faze: p.faze.filter((f) => !ids.includes(f.id)), zadaci: (p.zadaci || []).filter((t) => !ids.includes(t.faza)) }));
   const x = { ...po, status: 'poslana' };
-  await spremi('ponude', po.id, bez(x));
+  await spremiZajedno([
+    { kolekcija: 'projekti', id: p.id, podaci: bez({ ...p, faze: p.faze.filter((f) => !ids.includes(f.id)), zadaci: (p.zadaci || []).filter((t) => !ids.includes(t.faza)) }) },
+    { kolekcija: 'ponude', id: po.id, podaci: bez(x) }]);
   return { ponuda: x };
 }
 

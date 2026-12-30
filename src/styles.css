@@ -114,3 +114,6 @@ button.opasno { color: #A3352B; border-color: #E3BDB8; } button.opasno:hover { b
 .po-m2 { white-space: nowrap; min-width: 92px; }
 .nova-faza { font-weight: 600; cursor: pointer; margin: 6px 0; }
 .stavka-int { border-bottom: 1px solid #EEECE6; padding: 4px 0 8px; } .stavka-int textarea { width: 100%; }
+select.pill{cursor:pointer;width:auto;max-width:170px;font:inherit;font-size:12px}
+.greska-traka{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#FBE9E7;color:#7A1F12;padding:10px 20px;border-top:1px solid #E5B5AD;position:fixed;left:0;right:0;bottom:0;z-index:30}
+.povijest td{vertical-align:top;font-size:13px}

@@ -4,7 +4,6 @@ export const eur = (n) => {
 };
 export const STATUS_IZRADE = ['Nije započeto', 'U izradi', 'Predano investitoru', 'Završeno'];
 export const STATUS_RATE = { nije: 'Nije fakturirano', izdano: 'Račun izdan', placeno: 'Plaćeno' };
-export const SLJEDECI = { nije: 'izdano', izdano: 'placeno', placeno: 'nije' };
 
 export function zbroj(p) {
   let u = 0, f = 0, n = 0, su = 0, sn = 0;

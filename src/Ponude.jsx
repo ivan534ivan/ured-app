@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { spremi, obrisi } from './firebase.js';
+import { spremi, obrisi, spremiZajedno } from './firebase.js';
+import { Povijest } from './Zastita.jsx';
 import { uid, FAZE, sljedeciBrojProjekta, iznos, idPonude } from './calc.js';
 import { DODATNO, ukupnoDodatno, uProjektu, izProjekta, fazeDodatne, prihvatiDodatnu, ponistiDodatnu, CijeneDodatne, TekstDodatne, lokacijaIzPonude, dopuniProjekt, opcijaProjekta } from './Dodatno.jsx';
 import { preuzmiPdf } from './pdf.js';
@@ -96,6 +97,20 @@ export function novaDodatna(ponude, vrsta, ured, projekt, investitori = []) {
   return { ...novaPonuda(ponude, ured), vrsta, faze: [], stavke: [], dinamika: {}, prikaziM2: false, povrsina: '', ...(projekt ? izProjekta(projekt, investitori, ponude) : {}), ...(vrsta === 'interijer' ? { povrsina: '' } : {}), ...DODATNO[vrsta].novo() };
 }
 
+// Faze i obroci projekta koji nastaje iz prihvaćene ponude
+export function fazeIzPonude(d, pid) {
+  return d.vrsta ? fazeDodatne(d, pid) : d.faze.map((o) => {
+    const iz = zbrojFaze(d, o);
+    const din = d.dinamika[o] || [];
+    const obroci = din.map((r, j) => ({ id: uid(), opis: (j + 1) + '. obrok · ' + r.t + ' (' + r.p + ' %)', iznos: Math.round(iz * r.p) / 100, status: 'nije', racun: '' }));
+    const tot = obroci.reduce((a, x) => a + x.iznos, 0);
+    if (obroci.length) obroci[obroci.length - 1].iznos = Math.round((obroci[obroci.length - 1].iznos + iz - tot) * 100) / 100;
+    const sur = {};
+    d.stavke.filter((s) => s.faza === o && s.struka).forEach((s) => { sur[s.struka] = (sur[s.struka] || 0) + (+s.iznos || 0); });
+    return { id: pid + 'f' + o, oznaka: o, naziv: FAZE[o][0], pravilnik: FAZE[o][1], iznos: iz, status: 0, rok: '', suradnici: Object.entries(sur).map(([struka, iznos]) => ({ struka, iznos, suradnikId: '' })), obroci };
+  });
+}
+
 // ---------- popis ponuda ----------
 export function Ponude({ ponude, projekti = [], otvori }) {
   const [vrsta, setVrsta] = useState('');
@@ -120,10 +135,11 @@ export function Ponuda({ po, ponude = [], projekti = [], investitori, suradnici,
   useEffect(() => setD(po), [po.id]);
   const ch = (k, v) => { setD((x) => ({ ...x, [k]: v })); setOk(''); };
   const spremiP = async (x = d) => {
-    await spremi('ponude', x.id, bez(x));
+    const zapisi = [{ kolekcija: 'ponude', id: x.id, podaci: bez(x) }];
     // čestica i lokacija upisane u ponudi za nadzor ili interijer dopunjuju projekt, da ih ne treba ponovno upisivati
     const p = x.vrsta && projekti.find((y) => y.id === x.projektId), dop = p && dopuniProjekt(p, x);
-    if (dop) await spremi('projekti', p.id, bez(dop));
+    if (dop) zapisi.push({ kolekcija: 'projekti', id: p.id, podaci: bez(dop) });
+    await spremiZajedno(zapisi);
     setOk('Spremljeno.');
   };
 
@@ -147,22 +163,16 @@ export function Ponuda({ po, ponude = [], projekti = [], investitori, suradnici,
     if (d.vrsta && DODATNO[d.vrsta].greska(d)) return alert(DODATNO[d.vrsta].greska(d));
     if (!confirm('Označiti ponudu kao prihvaćenu i napraviti projekt ' + d.broj + '?')) return;
     let invId = d.investitorId;
-    if (!invId && d.narucitelj) { invId = 'i-' + uid(); await spremi('investitori', invId, { ime: d.narucitelj, vrsta: 'Fizička osoba', oib: '', adresa: d.adresa || '', kontakt: '', email: d.mail || '', tel: d.mob || '', iban: '', napomena: '' }); }
+    const zapisi = []; // investitor, projekt i ponuda spremaju se zajedno ili nikako
+    if (!invId && d.narucitelj) { invId = 'i-' + uid(); zapisi.push({ kolekcija: 'investitori', id: invId, podaci: { ime: d.narucitelj, vrsta: 'Fizička osoba', oib: '', adresa: d.adresa || '', kontakt: '', email: d.mail || '', tel: d.mob || '', iban: '', napomena: '' } }); }
     const pid = 'p' + d.broj.replace(/\W+/g, '_') + '_' + uid();
-    const faze = d.vrsta ? fazeDodatne(d, pid) : d.faze.map((o) => {
-      const iz = zbrojFaze(d, o);
-      const din = d.dinamika[o] || [];
-      const obroci = din.map((r, j) => ({ id: uid(), opis: (j + 1) + '. obrok · ' + r.t + ' (' + r.p + ' %)', iznos: Math.round(iz * r.p) / 100, status: 'nije', racun: '' }));
-      const tot = obroci.reduce((a, x) => a + x.iznos, 0);
-      if (obroci.length) obroci[obroci.length - 1].iznos = Math.round((obroci[obroci.length - 1].iznos + iz - tot) * 100) / 100;
-      const sur = {};
-      d.stavke.filter((s) => s.faza === o && s.struka).forEach((s) => { sur[s.struka] = (sur[s.struka] || 0) + (+s.iznos || 0); });
-      return { id: pid + 'f' + o, oznaka: o, naziv: FAZE[o][0], pravilnik: FAZE[o][1], iznos: iz, status: 0, rok: '', suradnici: Object.entries(sur).map(([struka, iznos]) => ({ struka, iznos, suradnikId: '' })), obroci };
-    });
+    const faze = fazeIzPonude(d, pid);
     const naziv = d.narucitelj + (d.lokacija ? ' (' + d.lokacija.replace(/^(u|na)\s+/i, '') + ')' : '');
-    await spremi('projekti', pid, { brojProjekta: sljedeciBrojProjekta(projekti), broj: d.broj, naziv, vrsta: d.vrsta || 'projektiranje', nositelj: d.ured, investitorId: invId || '', napomena: 'Iz ponude ' + d.broj + ' (aplikacija).', faze, zadaci: [], ...lokacijaIzPonude(d), ...(d.projektniZadatak ? { projektniZadatak: d.projektniZadatak } : {}) });
+    zapisi.push({ kolekcija: 'projekti', id: pid, podaci: { brojProjekta: sljedeciBrojProjekta(projekti), broj: d.broj, naziv, vrsta: d.vrsta || 'projektiranje', nositelj: d.ured, investitorId: invId || '', napomena: 'Iz ponude ' + d.broj + ' (aplikacija).', faze, zadaci: [], ...lokacijaIzPonude(d), ...(d.projektniZadatak ? { projektniZadatak: d.projektniZadatak } : {}) } });
     const x = { ...d, status: 'prihvacena', projektId: pid, investitorId: invId || '' };
-    setD(x); await spremiP(x); otvoriProjekt(pid);
+    zapisi.push({ kolekcija: 'ponude', id: d.id, podaci: bez(x) });
+    try { await spremiZajedno(zapisi); } catch (e) { return alert('Projekt nije napravljen: ' + e.message); }
+    setD(x); otvoriProjekt(pid);
   };
 
   const uk = ukupnoPonude(d);
@@ -176,13 +186,13 @@ export function Ponuda({ po, ponude = [], projekti = [], investitori, suradnici,
           <button className={prikaz === 'tekst' ? 'tab on' : 'tab'} onClick={() => setPrikaz('tekst')}>Tekst ponude</button>
         </div>
         <span className="seg" title="Ured koji izdaje ponudu">{Object.keys(URED_PODACI).map((u) => <button key={u} className={d.ured === u ? 'on' : ''} onClick={() => ch('ured', u)}>{u}</button>)}</span>
-        <button className="primary" onClick={() => { document.activeElement?.blur(); setTimeout(() => setD((x) => { spremiP(x); return x; }), 50); }}>Spremi</button>
+        <button className="primary" onClick={() => { document.activeElement?.blur(); setTimeout(() => setD((x) => { spremiP(x).catch(() => {}); return x; }), 50); }}>Spremi</button>
         <button disabled={pdfRadi} onClick={() => {
           document.activeElement?.blur();
           setPrikaz('tekst');
           setPdfRadi(true);
           setTimeout(() => {
-            setD((x) => { spremiP(x); return x; });
+            setD((x) => { spremiP(x).catch(() => {}); return x; });
             const el = document.querySelector('.dokument .ispis-sadrzaj');
             preuzmiPdf({ html: el ? el.innerHTML : '', ured: d.ured, uredPodaci: URED_PODACI[d.ured], kontakti: TEL, potpisi, krajZajedno: !!d.vrsta, naslov: 'Ponuda ' + d.broj }, 'Ponuda ' + d.broj.replace('/', '_') + (d.vrsta ? ' - ' + DODATNO[d.vrsta].naziv.toLowerCase() : '') + ' - ' + (d.narucitelj || 'naručitelj') + '.pdf')
               .catch((e) => alert('PDF nije napravljen: ' + e.message)).finally(() => setPdfRadi(false));
@@ -252,11 +262,12 @@ export function Ponuda({ po, ponude = [], projekti = [], investitori, suradnici,
           <h3>Dodatna napomena u ponudi (neobavezno)</h3>
           <textarea rows={3} value={d.napomena} onChange={(e) => ch('napomena', e.target.value)} />
           <div className="row" style={{ marginTop: 16 }}>
-            <button className="primary" onClick={() => spremiP()}>Spremi</button>
+            <button className="primary" onClick={() => spremiP().catch(() => {})}>Spremi</button>
             {vezan ? <><button onClick={() => spremiP().then(() => otvoriProjekt(vezan.id))}>Otvori projekt</button>{prihvacena ? <button className="x" onClick={() => dodatna(ponistiDodatnu(d, vezan))}>Poništi prihvaćanje</button> : <button onClick={() => dodatna(prihvatiDodatnu(d, vezan)).then((r) => r?.ponuda && otvoriProjekt(vezan.id))}>Prihvaćena → dodaj u projekt</button>}</> : d.projektId && !projekti.some((x) => x.id === d.projektId) ? <span className="muted">Projekt iz ove ponude je obrisan. Možete ga vratiti u Postavkama.</span> : d.projektId ? <button onClick={() => otvoriProjekt(d.projektId)}>Otvori projekt {d.broj}</button> : <button onClick={uProjekt}>Prihvaćena → napravi projekt</button>}
             <span className="sp" />
             {(d.vrsta ? !prihvacena : !d.projektId) && <button onClick={() => confirm('Obrisati ponudu ' + d.broj + '?') && obrisi('ponude', d.id).then(natrag)}>Obriši ponudu</button>}
           </div>
+          <Povijest dokument={d.id} />
         </div>
       )}
     </>

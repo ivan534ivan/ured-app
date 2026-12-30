@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
-import { prijava, odjava, naPromjenuKorisnika, prati, pratiDokument, spremi, obrisi } from './firebase.js';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { prijava, odjava, naPromjenuKorisnika, prati, pratiDokument, spremi, obrisi, dohvati } from './firebase.js';
+import { oznakaVerzije, pratiGreske } from './spremanje.js';
+import { IznosObroka, BrojRacuna, StatusObroka, potvrdiUred, Povijest } from './Zastita.jsx';
 import { Postavke } from './Postavke.jsx';
 import { DOZVOLJENI, UREDI } from './config.js';
-import { brojP, oznakaP, sortProjekti, sljedeciBrojProjekta, eur, zbroj, surFaze, fakturiranoFaze, uid, STATUS_IZRADE, STATUS_RATE, SLJEDECI, FAZE, obrociIzDinamike, ovajMjesec, dioUreda, uUredu, uredFaze, idPonude } from './calc.js';
+import { brojP, oznakaP, sortProjekti, sljedeciBrojProjekta, eur, zbroj, surFaze, fakturiranoFaze, uid, STATUS_IZRADE, STATUS_RATE, FAZE, obrociIzDinamike, ovajMjesec, dioUreda, uUredu, uredFaze, idPonude } from './calc.js';
 import { Nadzori } from './Nadzor.jsx';
 import { DODATNO, DodatnaUProjektu, LokacijaProjekta, ukupnoDodatno } from './Dodatno.jsx';
 const seedSuradnici = []; // jednokratni uvoz obavljen 2026-12-21
@@ -11,7 +13,22 @@ import { Ponude, Ponuda, novaDodatna, STATUS_PONUDE } from './Ponude.jsx';
 import { Analize, Analiza, ZadatakProjekta } from './Analiza.jsx';
 
 const bez = ({ id, ...x }) => x;
-const spremiProjekt = (p) => spremi('projekti', p.id, bez(p));
+// Izmjene projekta vide se odmah, a spremaju redom; brzo uzastopne izmjene nadovezuju se jedna na drugu
+function useProjekt(izBaze) {
+  const lok = useRef(null); // { p, poznate: verzije koje su starije od moje zadnje izmjene }
+  const [, osvjezi] = useState(0);
+  const l = lok.current;
+  if (l && (l.p.verzija === izBaze.verzija || !l.poznate.has(izBaze.verzija))) lok.current = null;
+  const p = lok.current ? lok.current.p : izBaze;
+  const set = (fn) => {
+    const sad = lok.current ? lok.current.p : izBaze, polazna = sad.verzija, k = structuredClone(sad);
+    fn(k); k.verzija = oznakaVerzije();
+    lok.current = { p: k, poznate: new Set([...(lok.current?.poznate || []), izBaze.verzija, polazna]) };
+    osvjezi((n) => n + 1);
+    return spremi('projekti', k.id, { ...bez(k), verzija: polazna }, k.verzija).catch((e) => { lok.current = null; osvjezi((n) => n + 1); throw e; });
+  };
+  return [p, (fn) => { set(fn).catch(() => {}); }, set];
+}
 const spremiInvestitora = (i) => spremi('investitori', i.id, bez(i));
 
 export default function App() {
@@ -46,6 +63,9 @@ function Ured({ user }) {
   const [potpisi, setPotpisi] = useState(null);
   const [greska, setGreska] = useState('');
   const [ekran, setEkran] = useState({ s: 'pregled' });
+  const [nijeSpremljeno, setNijeSpremljeno] = useState(null);
+  const [krug, setKrug] = useState(0);
+  useEffect(() => pratiGreske(setNijeSpremljeno), []);
 
   useEffect(() => {
     const e = (x) => setGreska(x.message);
@@ -60,8 +80,11 @@ function Ured({ user }) {
 
   const invMap = useMemo(() => Object.fromEntries(investitori.map((i) => [i.id, i])), [investitori]);
   const nav = [['pregled', 'Pregled'], ['projekti', 'Projekti'], ['investitori', 'Investitori'], ['suradnici', 'Suradnici'], ['analiza', 'Analiza potreba'], ['ponude', 'Ponude'], ['postavke', 'Postavke']];
-  const izvoz = () => {
-    const blob = new Blob([JSON.stringify({ datum: new Date().toISOString(), projekti: sviProjekti, investitori, suradnici, ponude, analize }, null, 1)], { type: 'application/json' });
+  const izvoz = async () => {
+    if ([sviProjekti, suradnici, ponude, analize].includes(null)) return alert('Podaci se još učitavaju. Pokušajte ponovno za nekoliko sekundi.');
+    let povijest = null;
+    try { povijest = await dohvati('povijest'); } catch { alert('Povijest promjena nije dostupna, pa kopija sadrži samo podatke.'); }
+    const blob = new Blob([JSON.stringify({ datum: new Date().toISOString(), projekti: sviProjekti, investitori, suradnici, ponude, analize, povijest }, null, 1)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'ured-kopija-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
   };
 
@@ -73,7 +96,7 @@ function Ured({ user }) {
   else if (ekran.s === 'projekti') sadrzaj = <Projekti projekti={projekti} invMap={invMap} otvori={(id) => setEkran({ s: 'projekt', id })} />;
   else if (ekran.s === 'projekt') {
     const p = projekti.find((x) => x.id === ekran.id);
-    sadrzaj = p ? <Projekt key={p.id} p={p} ponude={ponude} otvoriPonudu={(id) => setEkran({ s: 'ponuda', id })} sviProjekti={projekti} suradnici={suradnici || []} investitori={investitori} invMap={invMap} otvoriAnalizu={(id) => setEkran({ s: 'analiza', id })} otvoriInv={(id) => setEkran({ s: 'investitor', id })} natrag={() => setEkran({ s: 'projekti' })} /> : <p>Projekt ne postoji.</p>;
+    sadrzaj = p ? <Projekt key={p.id} p={p} ponude={ponude} otvoriPonudu={(id) => setEkran({ s: 'ponuda', id })} sviProjekti={projekti} suradnici={suradnici || []} investitori={investitori} invMap={invMap} otvoriAnalizu={(id) => setEkran({ s: 'analiza', id })} otvoriInv={(id) => setEkran({ s: 'investitor', id })} natrag={() => setEkran({ s: 'projekti' })} /> : <p>Projekt se učitava ili više ne postoji.</p>;
   } else if (ekran.s === 'investitori') sadrzaj = <Investitori investitori={investitori} projekti={projekti} otvori={(id) => setEkran({ s: 'investitor', id })} />;
   else if (ekran.s === 'investitor') {
     const i = invMap[ekran.id];
@@ -90,7 +113,7 @@ function Ured({ user }) {
     const an = ekran.id && (analize || []).find((y) => y.id === ekran.id);
     sadrzaj = an ? <Analiza key={an.id} a={an} investitori={investitori} ponude={ponude} natrag={() => setEkran({ s: 'analiza' })} otvoriPonudu={(id) => setEkran({ s: 'ponuda', id })} otvoriProjekt={(id) => setEkran({ s: 'projekt', id })} />
       : <Analize analize={analize} ponude={ponude} invMap={invMap} otvori={(id) => setEkran({ s: 'analiza', id })} />;
-  } else if (ekran.s === 'postavke') sadrzaj = <Postavke potpisi={potpisi} izvoz={izvoz} obrisani={sviProjekti.filter((p) => p.obrisano)} ponude={ponude || []} zauzeti={projekti.map((p) => p.brojProjekta)} />;
+  } else if (ekran.s === 'postavke') sadrzaj = <Postavke user={user} sviProjekti={sviProjekti} potpisi={potpisi} izvoz={izvoz} obrisani={sviProjekti.filter((p) => p.obrisano)} ponude={ponude || []} zauzeti={projekti.map((p) => p.brojProjekta)} />;
   else if (ekran.s === 'novi') sadrzaj = <NoviProjekt investitori={investitori} projekti={projekti} gotovo={(id) => setEkran({ s: 'projekt', id })} />;
 
   return (
@@ -104,7 +127,9 @@ function Ured({ user }) {
         <span className="muted small hm">{user.email}</span>
         <button onClick={odjava}>Odjava</button>
       </header>
-      <main>{sadrzaj}</main>
+      {nijeSpremljeno && <div className="greska-traka noprint" role="alert"><b>Zadnja izmjena nije spremljena:</b> {nijeSpremljeno.name === 'Sukob' ? nijeSpremljeno.message : /offline|unavailable/i.test(nijeSpremljeno.code + nijeSpremljeno.message) ? 'nema veze s internetom.' : nijeSpremljeno.message} Učitajte najnovije stanje i ponovite izmjenu.
+        <span className="sp" /><button onClick={() => { setNijeSpremljeno(null); setKrug(krug + 1); }}>Učitaj najnovije stanje</button></div>}
+      <main key={krug}>{sadrzaj}</main>
     </div>
   );
 }
@@ -179,15 +204,15 @@ function Projekti({ projekti, invMap, otvori }) {
   );
 }
 
-function Projekt({ p, ponude, otvoriPonudu, sviProjekti = [], suradnici, investitori, invMap, otvoriInv, otvoriAnalizu, natrag }) {
+function Projekt({ p: izBaze, ponude, otvoriPonudu, sviProjekti = [], suradnici, investitori, invMap, otvoriInv, otvoriAnalizu, natrag }) {
   const [tab, setTab] = useState('faze');
+  const [p, set, setISacekaj] = useProjekt(izBaze);
   const s = zbroj(p);
-  const set = (fn) => { const k = structuredClone(p); fn(k); spremiProjekt(k); };
   const inv = invMap[p.investitorId];
   const obrisiProjekt = () => {
     const novac = s.fakturirano > 0 ? '\n\nPažnja: na projektu je fakturirano ' + eur(s.fakturirano) + ', od toga naplaćeno ' + eur(s.naplaceno) + '. Ti iznosi nestaju iz pregleda.' : '';
     if (!confirm('Obrisati projekt „' + (brojP(p) ? brojP(p) + ' · ' : '') + p.naziv + '”?' + novac + '\n\nProjekt možete vratiti u kartici Postavke.')) return;
-    spremiProjekt({ ...p, obrisano: new Date().toISOString() }).then(natrag).catch((e) => alert('Projekt nije obrisan: ' + e.message));
+    setISacekaj((k) => (k.obrisano = new Date().toISOString())).then(natrag).catch((e) => alert('Projekt nije obrisan: ' + e.message));
   };
   return (
     <>
@@ -202,13 +227,14 @@ function Projekt({ p, ponude, otvoriPonudu, sviProjekti = [], suradnici, investi
         <span>Investitor: {inv ? <a onClick={() => otvoriInv(inv.id)}>{inv.ime}</a> : '—'}</span>
         <select value={p.investitorId || ''} onChange={(e) => set((k) => (k.investitorId = e.target.value))}><option value="">(promijeni investitora)</option>{investitori.map((i) => <option key={i.id} value={i.id}>{i.ime}</option>)}</select>
         <span>Nositelj:</span>
-        <select value={p.nositelj} onChange={(e) => set((k) => (k.nositelj = e.target.value))}>{UREDI.map((u) => <option key={u}>{u}</option>)}</select>
+        <select value={p.nositelj} onChange={(e) => potvrdiUred(s.fakturirano, p.nositelj, e.target.value) && set((k) => (k.nositelj = e.target.value))}>{UREDI.map((u) => <option key={u}>{u}</option>)}</select>
       </div>
       <LokacijaProjekta p={p} ponude={ponude} set={set} />
       <div className="tabs"><button className={tab === 'faze' ? 'tab on' : 'tab'} onClick={() => setTab('faze')}>Faze i zadaci</button><button className={tab === 'naplata' ? 'tab on' : 'tab'} onClick={() => setTab('naplata')}>Naplata</button><button className={tab === 'zadatak' ? 'tab on' : 'tab'} onClick={() => setTab('zadatak')}>Projektni zadatak</button></div>
       {tab === 'zadatak' ? <ZadatakProjekta p={p} set={set} otvoriAnalizu={otvoriAnalizu} /> : tab === 'faze' ? <Faze p={p} set={set} suradnici={suradnici} ponude={ponude} investitori={investitori} otvoriPonudu={otvoriPonudu} /> : <Naplata p={p} s={s} set={set} suradnici={suradnici} />}
       <h3>Napomena</h3>
       <textarea defaultValue={p.napomena} onBlur={(e) => e.target.value !== p.napomena && set((k) => (k.napomena = e.target.value))} rows={3} />
+      <Povijest dokument={p.id} />
       <div className="row"><span className="sp" /><button className="opasno" onClick={obrisiProjekt}>Obriši projekt</button></div>
     </>
   );
@@ -343,14 +369,14 @@ function Naplata({ p, s, set, suradnici }) {
         {racuni.map(({ f, o }) => <tr key={o.id}><td>Račun</td><td>{o.racun} · {f.oznaka} {o.opis}</td><td><span className={'pill ' + o.status}>{STATUS_RATE[o.status]}</span></td><td className="r">{eur(o.iznos)}</td></tr>)}
       </tbody></table>
       <h3>Plan obroka</h3>
-      <p className="muted small">Kliknite status da ga promijenite (nije fakturirano → račun izdan → plaćeno).</p>
+      <p className="muted small">Promjene statusa i fakturiranih iznosa traže potvrdu i bilježe se u povijest na dnu projekta.</p>
       <table><thead><tr><th>Faza</th><th>Obrok</th><th className="r">Iznos</th><th>Broj računa</th><th>Status</th></tr></thead>
         <tbody>{p.faze.map((f, fi) => f.mjesecno ? null : f.obroci.map((o, oi) => (
           <tr key={o.id}><td>{oi === 0 ? <b>{f.oznaka}</b> : ''}</td><td>{o.opis}</td>
-            <td className="r"><input className="num" type="number" step="0.01" defaultValue={o.iznos} onBlur={(e) => +e.target.value !== o.iznos && set((k) => { k.faze[fi].obroci[oi].iznos = +e.target.value; zbrojiFazu(k.faze[fi]); })} /></td>
-            <td><input defaultValue={o.racun} placeholder="—" onBlur={(e) => e.target.value !== o.racun && set((k) => (k.faze[fi].obroci[oi].racun = e.target.value))} /></td>
-            <td><button className={'pill ' + o.status} onClick={() => set((k) => (k.faze[fi].obroci[oi].status = SLJEDECI[o.status]))}>{STATUS_RATE[o.status]}</button>
-              <button className="x" title="Obriši obrok" onClick={() => confirm('Obrisati obrok „' + o.opis + '” (' + eur(o.iznos) + ')?') && set((k) => { k.faze[fi].obroci.splice(oi, 1); zbrojiFazu(k.faze[fi]); })}>×</button></td></tr>)).concat(
+            <td className="r"><IznosObroka o={o} promijeni={(v) => set((k) => { k.faze[fi].obroci[oi].iznos = v; zbrojiFazu(k.faze[fi]); })} /></td>
+            <td><BrojRacuna o={o} promijeni={(v) => set((k) => (k.faze[fi].obroci[oi].racun = v))} /></td>
+            <td><StatusObroka o={o} promijeni={(v) => set((k) => (k.faze[fi].obroci[oi].status = v))} />
+              <button className="x" title="Obriši obrok" onClick={() => confirm('Obrisati obrok „' + o.opis + '” (' + eur(o.iznos) + ')?' + (o.status !== 'nije' ? '\n\nPažnja: obrok je već fakturiran (' + STATUS_RATE[o.status] + (o.racun ? ', račun ' + o.racun : '') + ') i nestat će iz zbroja.' : '')) && set((k) => { k.faze[fi].obroci.splice(oi, 1); zbrojiFazu(k.faze[fi]); })}>×</button></td></tr>)).concat(
           <tr key={f.id + 'add'}><td /><td colSpan={4}><button className="link-btn small" onClick={() => { const opis = prompt('Opis obroka (npr. 3. obrok · Po ishođenju GD):'); if (!opis) return; const iz = +String(prompt('Iznos (€):') || '').replace(',', '.'); if (!(iz > 0)) return; set((k) => { k.faze[fi].obroci.push({ id: uid(), opis, iznos: iz, status: 'nije', racun: '' }); zbrojiFazu(k.faze[fi]); }); }}>+ obrok u fazi {f.oznaka}</button></td></tr>))}</tbody></table>
       <Nadzori p={p} set={set} />
       <h3>Raspodjela: nama / suradnicima</h3>
