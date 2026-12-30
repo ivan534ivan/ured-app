@@ -1,6 +1,6 @@
 // Pripajanje jednog projekta drugom, npr. nadzora ili interijera koji su kasnije ponuđeni i prihvaćeni.
 // Faze se sele sa svim obrocima, računima i statusima; iznosi se ne diraju. Izvorni zapis ostaje sačuvan, pa se projekt može odvojiti.
-import { uredFaze } from './calc.js';
+import { uredFaze, uid } from './calc.js';
 
 const bez = ({ id, ...x }) => x;
 const dodajTekst = (a, b) => [a, b].filter((x) => x && x.trim()).join('\n');
@@ -43,4 +43,23 @@ export function odvoji(izvor, cilj, ponude = []) {
     { kolekcija: 'projekti', id: cilj.id, podaci: { ...bez(cilj), faze: cilj.faze.filter((f) => !ids.has(f.id)), zadaci: (cilj.zadaci || []).filter((t) => !ids.has(t.faza)) } },
     ...ponude.filter((p) => p.projektId === cilj.id && p.izProjekta === izvor.id).map(({ id, izProjekta, ...p }) => ({ kolekcija: 'ponude', id, podaci: { ...p, projektId: izvor.id } }))
   ];
+}
+
+// Dijeli projekt: dijelovi = [{ broj, naziv }], kamo = { id faze: redni broj dijela | 'svi' }. Prvi dio je dosadašnji zapis.
+// Faza koja prelazi zadržava sve; faza u svim dijelovima zadržava iznose samo u prvom, a u ostalima počinje od 0 €.
+export function podijeli(p, dijelovi, kamo) {
+  if (dijelovi.length < 2) throw new Error('upišite barem dva projekta.');
+  if (p.faze.some((f) => !(kamo[f.id] === 'svi' || dijelovi[kamo[f.id]]))) throw new Error('nije odabrano kamo ide svaka faza.');
+  if (p.faze.some((f) => f.izProjekta && kamo[f.id] !== 0)) throw new Error('pripojene faze ostaju u prvom projektu. Odvojite ih u kartici Postavke.');
+  const { zadaci = [], faze, napomena, verzija, ...opce } = bez(p);
+  const prazna = (f, pid) => ({ ...structuredClone(f), id: pid + 'f' + uid(), iznos: 0, suradnici: (f.suradnici || []).map((s) => ({ ...s, iznos: 0 })), obroci: f.obroci.map((o) => ({ ...o, id: uid(), iznos: 0, status: 'nije', racun: '' })) });
+  return dijelovi.map((d, i) => {
+    if (i === 0) {
+      const moje = faze.filter((f) => kamo[f.id] === 'svi' || kamo[f.id] === 0), van = new Set(faze.filter((f) => !moje.includes(f)).map((f) => f.id));
+      return { kolekcija: 'projekti', id: p.id, podaci: { ...bez(p), brojProjekta: d.broj, naziv: d.naziv, faze: moje, zadaci: zadaci.filter((t) => !van.has(t.faza)) } };
+    }
+    const id = 'p' + d.naziv.replace(/\W+/g, '_') + '_' + uid();
+    return { kolekcija: 'projekti', id, podaci: { ...structuredClone(opce), brojProjekta: d.broj, naziv: d.naziv, napomena: dodajTekst(napomena, 'Izdvojeno iz projekta ' + p.naziv + ', ponuda ' + (p.broj || '—') + '.'),
+      faze: faze.filter((f) => kamo[f.id] === 'svi' || kamo[f.id] === i).map((f) => (kamo[f.id] === 'svi' ? prazna(f, id) : { ...structuredClone(f), izvorniId: f.izvorniId || p.id })), zadaci: zadaci.filter((t) => kamo[t.faza] === i) } };
+  });
 }

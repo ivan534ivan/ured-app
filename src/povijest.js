@@ -69,9 +69,9 @@ export function usporedi(kolekcija, staro, novo) {
   return out;
 }
 
-// Pripojena faza zadržava ključ izvornog projekta, pa pripajanje nije razlika.
+// Pripojena faza zadržava ključ izvornog projekta, pa pripajanje i podjela nisu razlika.
 // Kontrolno stanje: svi obroci sa svojim iznosima, statusima i brojevima računa u jednom trenutku
-export const stanjeObroka = (projekti) => Object.fromEntries(projekti.filter((p) => !p.pripojenU).flatMap((p) => (p.faze || []).flatMap((f) => (f.obroci || []).map((o) => [(f.izProjekta || p.id) + '/' + f.id + '/' + o.id, {
+export const stanjeObroka = (projekti) => Object.fromEntries(projekti.filter((p) => !p.pripojenU).flatMap((p) => (p.faze || []).flatMap((f) => (f.obroci || []).map((o) => [(f.izvorniId || f.izProjekta || p.id) + '/' + f.id + '/' + o.id, {
   p: p.naziv + (p.obrisano ? ' (obrisan)' : ''), o: f.oznaka + ' · ' + o.opis, u: f.nositelj || p.nositelj, i: +o.iznos || 0, s: o.status, r: o.racun || ''
 }]))));
 export function usporediStanja(staro, novo) {

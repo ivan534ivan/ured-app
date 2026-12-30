@@ -6,6 +6,7 @@ import { Postavke } from './Postavke.jsx';
 import { DOZVOLJENI, UREDI } from './config.js';
 import { brojP, oznakaP, sortProjekti, sljedeciBrojProjekta, zauzetBroj, eur, zbroj, surFaze, fakturiranoFaze, uid, STATUS_IZRADE, STATUS_RATE, FAZE, obrociIzDinamike, ovajMjesec, dioUreda, uUredu, uredFaze, idPonude } from './calc.js';
 import { pripoji } from './pripoji.js';
+import { Podjela } from './Podjela.jsx';
 import { Nadzori } from './Nadzor.jsx';
 import { DODATNO, DodatnaUProjektu, LokacijaProjekta, ukupnoDodatno } from './Dodatno.jsx';
 const seedSuradnici = []; // jednokratni uvoz obavljen 2026-12-21
@@ -203,6 +204,7 @@ function Projekti({ projekti, invMap, otvori }) {
 
 function Projekt({ p: izBaze, ponude, otvoriPonudu, otvoriProjekt, sviProjekti = [], suradnici, investitori, invMap, otvoriInv, otvoriAnalizu, natrag }) {
   const [tab, setTab] = useState('faze');
+  const [podjela, setPodjela] = useState(false);
   const [p, set, setISacekaj] = useProjekt(izBaze);
   const sljedeci = sljedeciBrojProjekta(sviProjekti, p.nositelj);
   const s = zbroj(p);
@@ -245,7 +247,9 @@ function Projekt({ p: izBaze, ponude, otvoriPonudu, otvoriProjekt, sviProjekti =
       <h3>Napomena</h3>
       <textarea defaultValue={p.napomena} onBlur={(e) => e.target.value !== p.napomena && set((k) => (k.napomena = e.target.value))} rows={3} />
       <Povijest dokument={p.id} />
+      {podjela && <Podjela p={p} sviProjekti={sviProjekti} gotovo={natrag} odustani={() => setPodjela(false)} />}
       <div className="row"><span className="sp" />
+        {!podjela && <button onClick={() => setPodjela(true)}>Podijeli na više projekata…</button>}
         <select className="nova-faza" aria-label="Pripoji drugom projektu" value="" onChange={(e) => pripojiProjektu(e.target.value)}><option value="">Pripoji drugom projektu…</option>{[...drugi.filter(isti), ...drugi.filter((x) => !isti(x))].map((x) => <option key={x.id} value={x.id}>{oznakaP(x)} · {x.naziv}</option>)}</select>
         <button className="opasno" onClick={obrisiProjekt}>Obriši projekt</button></div>
     </>

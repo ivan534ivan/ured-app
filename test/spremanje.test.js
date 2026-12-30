@@ -1,6 +1,6 @@
 // Provjere da nijedan korisnik ni prozor ne može neprimjetno pregaziti tuđe izmjene
 import { beforeEach, describe, expect, test } from 'vitest';
-import { pripoji, odvoji } from '../src/pripoji.js';
+import { pripoji, odvoji, podijeli } from '../src/pripoji.js';
 import { zbroj, dioUreda } from '../src/calc.js';
 import { napraviSpremanje } from '../src/spremanje.js';
 import { usporedi, stanjeObroka, usporediStanja } from '../src/povijest.js';
@@ -107,4 +107,27 @@ describe('pripajanje projekta', () => {
   });
   test('ne može se pripojiti samome sebi ni dvaput', () => { expect(() => pripoji(cilj, cilj)).toThrow(); const c = primijeni(prije, pripoji(izvor, cilj))[0]; expect(() => pripoji(izvor, c)).toThrow(); expect(() => pripoji(c, { ...cilj, id: 'd', faze: [] })).toThrow('Prvo'); });
   test('odvajanje ne gubi podatke kad zajedničkog projekta ili faza više nema', () => { const i = primijeni(prije, pripoji(izvor, cilj))[1]; expect(odvoji(i, undefined)[0].podaci.faze).toEqual(izvor.faze); expect(() => odvoji(i, cilj)).toThrow('uklonjene'); });
+});
+
+describe('podjela projekta', () => {
+  const f = (o, st = 'placeno') => ({ id: 'f' + o, oznaka: o, naziv: 'Kuća ' + o, iznos: 10.55, suradnici: [{ struka: 'Statika', suradnikId: 's', iznos: 2 }], obroci: [{ id: '1', opis: '1. obrok', iznos: 5.55, status: st, racun: st === 'nije' ? '' : 'R' + o }, { id: '2', opis: '2. obrok', iznos: 5, status: 'nije', racun: '' }] });
+  const p = { id: 'p', broj: '209/2025', brojProjekta: '', naziv: 'Četiri kuće', nositelj: 'Aksilap534', investitorId: 'i', napomena: 'n', verzija: 'v1', zadaci: [{ id: 'z', faza: 'fP', tekst: 't' }], faze: ['O', 'P', 'R', 'S'].map((o) => f(o)) };
+  const l = (zap) => zap.map((z) => ({ id: z.id, ...z.podaci }));
+  const svi = (x) => zbroj({ faze: x.flatMap((y) => y.faze) });
+  const cent = (z) => Object.fromEntries(Object.entries(z).map(([a, b]) => [a, Math.round(b * 100)]));
+  test('svaka faza u svoj projekt: iznosi, računi i statusi ostaju isti', () => {
+    const n = l(podijeli(p, ['O', 'P', 'R', 'S'].map((o, i) => ({ broj: 'a534-' + (82 + i) + '/2024', naziv: 'Kuća ' + o })), { fO: 0, fP: 1, fR: 2, fS: 3 }));
+    expect(n.map((x) => [x.brojProjekta, x.faze.map((y) => y.oznaka).join()])).toEqual([['a534-82/2024', 'O'], ['a534-83/2024', 'P'], ['a534-84/2024', 'R'], ['a534-85/2024', 'S']]);
+    expect(cent(svi(n))).toEqual(cent(svi([p]))); expect(usporediStanja(stanjeObroka([p]), stanjeObroka(n))).toEqual([]);
+    expect(n[0]).toMatchObject({ id: 'p', verzija: 'v1', zadaci: [] }); expect(n[1]).toMatchObject({ investitorId: 'i', broj: '209/2025', zadaci: p.zadaci }); expect(n[1].verzija).toBeUndefined();
+    expect(new Set(n.map((x) => x.id)).size).toBe(4);
+  });
+  test('faza u svakom projektu: iznosi ostaju u prvom, u drugom su 0 €', () => {
+    const n = l(podijeli(p, [{ broj: '', naziv: 'A' }, { broj: '', naziv: 'B' }], { fO: 'svi', fP: 'svi', fR: 'svi', fS: 'svi' }));
+    expect(n[0].faze).toEqual(p.faze); expect(n[1].faze.map((x) => x.oznaka)).toEqual(['O', 'P', 'R', 'S']);
+    expect(svi([n[1]])).toEqual({ ugovoreno: 0, fakturirano: 0, naplaceno: 0, suradnici: 0, naplSur: 0, preostalo: 0 });
+    expect(n[1].faze.flatMap((x) => x.obroci).every((o) => o.status === 'nije' && !o.racun)).toBe(true);
+    expect(n[1].faze[0].suradnici).toEqual([{ struka: 'Statika', suradnikId: 's', iznos: 0 }]);
+  });
+  test('neraspoređena faza zaustavlja podjelu', () => expect(() => podijeli(p, [{ naziv: 'A' }, { naziv: 'B' }], { fO: 0 })).toThrow());
 });
