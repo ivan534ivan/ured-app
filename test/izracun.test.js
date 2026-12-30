@@ -48,13 +48,15 @@ describe('stručni nadzor', () => {
 describe('interijer', () => {
   test('stavke bez iznosa ne ulaze, ostale zadržavaju iznos', () => {
     const po = { id: 'x', ...novaDodatna([], 'interijer', 'Studio Bokalab') };
-    po.stavke[0].iznos = 2500.55; po.stavke[3].iznos = 200;
+    po.stavke[0].iznos = 2500.55; po.stavke[2].iznos = 200;
     const f = fazeDodatne(po, 'p');
     expect(f.map((x) => x.oznaka)).toEqual(['INT 1', 'INT 2']);
     expect(ukupnoDodatno(po)).toBe(2700.55);
     f.forEach((x) => expect(suma(x.obroci)).toBe(x.iznos));
   });
 });
+
+test('predložak interijera nema plan oplate ni plan armature', () => expect(JSON.stringify(novaDodatna([], 'interijer', 'Aksilap534').stavke)).not.toMatch(/oplat|armatur/i));
 
 describe('analiza potreba', () => {
   test('do 200 m² vrijedi paušal, iznad raste s površinom', () => { expect(faktorCijene(150)).toBe(1); expect(faktorCijene(300)).toBe(1.5); });

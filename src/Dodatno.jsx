@@ -12,11 +12,10 @@ const obroci = (din, iz) => {
   if (out.length) out[out.length - 1].iznos = Math.round((out[out.length - 1].iznos + iz - out.reduce((a, o) => a + o.iznos, 0)) * 100) / 100;
   return out;
 };
-// Stavke i opisi iz ponude ureda 252/2026
+// Stavke i opisi iz ponude ureda 252/2026, bez plana oplate i plana armature (oni su bili iznimka za taj projekt)
 const STAVKE_INT = [
   ['Projekt interijera', '', ['izvedbeni detalji u mjerilima 1:50, 1:25 (1:20)', 'koncept uređenja interijera (materijali, boje, teksture, namještaj, pogledi zidova)', 'iscrtani i opisani arhitektonski tlocrti, presjeci, pogledi 1:50', 'tlocrtne pozicije elemenata vodovoda i odvodnje 1:50', 'tlocrtne pozicije rasvjete, prekidača i utičnica 1:50', 'shema polaganja podnih i zidnih obloga te polaganja pločica 1:50', 'sheme ugradbenog namještaja (podest, kuhinja, obloge, ugradbeni ormari...)', 'popis opreme koja se ugrađuje (npr. sanitarni elementi i sl.)', 'radni 3D prikazi unutarnjih prostora (6-8 prikaza)']],
-  ['Izvedbeni projekt (plan oplate, nacrti i dr.)', '', ['plan oplate / prevaljeni presjeci, 1:50 (podloga za izradu plana armature)', 'nacrt spuštenih stropova 1:50', 'detalji ograda, klupčica, pročelja', 'sheme vrata i prozora']],
-  ['Izvedbeni projekt (plan armature)', 'Statika', ['armaturni plan građevine', 'krojna lista i popis armature']],
+  ['Izvedbeni projekt (nacrti i detalji)', '', ['nacrt spuštenih stropova 1:50', 'detalji ograda, klupčica, pročelja', 'sheme vrata i prozora']],
   ['Troškovnik i popis opreme', '', ['troškovnik građevinsko-obrtničkih radova', 'popis opreme (interijerski radovi)']]
 ];
 const slovo = (i) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i] || '';
@@ -159,7 +158,7 @@ export function CijeneDodatne({ d, setD, poM2, struke = [] }) {
         <div className="small" style={{ marginTop: 8 }}><span className="muted">Dinamika plaćanja svake stavke: </span>
           {d.dinamika.INT.map((r, i) => <span key={i} className="din"><input className="pct" type="number" value={r.p} onChange={(e) => din(i, 'p', +e.target.value)} />% <input value={r.t} onChange={(e) => din(i, 't', e.target.value)} /></span>)}
           {d.dinamika.INT.reduce((a, r) => a + (+r.p || 0), 0) !== 100 && <span className="err"> zbroj nije 100 %</span>}</div>
-        <p className="muted small">Stavke bez iznosa ne ulaze u ponudu. Za usporedbu, u ponudi 252/2026 (215 m² neto) iznosi su bili 4.100, 1.200, 1.300 i 200 €. Svaka stavka s iznosom postaje zasebna faza projekta, a stavka označena strukom ulazi kao iznos za suradnika.</p>
+        <p className="muted small">Stavke bez iznosa ne ulaze u ponudu. Za usporedbu, u ponudi 252/2026 (215 m² neto) projekt interijera iznosio je 4.100 €, a troškovnik 200 €. Izvedbeni projekt (1.200 €) ondje je uključivao i plan oplate. Svaka stavka s iznosom postaje zasebna faza projekta, a stavka označena strukom ulazi kao iznos za suradnika.</p>
       </div></>
   );
 }
