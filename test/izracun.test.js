@@ -2,7 +2,7 @@
 import { describe, expect, test, vi } from 'vitest';
 vi.mock('../src/firebase.js', () => ({}));
 vi.mock('../src/pdf.js', () => ({}));
-import { zbroj, dioUreda, obrociIzDinamike, sljedeciBrojProjekta, idPonude, pomakniMjesec } from '../src/calc.js';
+import { zbroj, dioUreda, obrociIzDinamike, sljedeciBrojProjekta, zauzetBroj, idPonude, pomakniMjesec } from '../src/calc.js';
 import { novaPonuda, ukupnoPonude, zbrojFaze, fazeIzPonude, pomakniBrojeve, novaDodatna, URED_PODACI } from '../src/Ponude.jsx';
 import { fazaNadzora, ukupnoNadzor } from '../src/Nadzor.jsx';
 import { fazeDodatne, ukupnoDodatno } from '../src/Dodatno.jsx';
@@ -66,7 +66,17 @@ describe('analiza potreba', () => {
 });
 
 describe('brojevi', () => {
-  test('sljedeći broj projekta u godini', () => expect(sljedeciBrojProjekta([{ brojProjekta: '3/2026' }, { brojProjekta: '9/2025' }], 2026)).toBe('4/2026'));
+  const pr = ['a534-118/2026', 'a534-100/2024', 'bl-37/26', 'bl-11/24', '', '5/2026'].map((brojProjekta, i) => ({ id: 'p' + i, brojProjekta }));
+  test('svaki ured ima svoj niz projekata', () => { expect(sljedeciBrojProjekta(pr, 'Aksilap534', 2026)).toBe('a534-119/2026'); expect(sljedeciBrojProjekta(pr, 'Studio Bokalab', 2026)).toBe('bl-38/26'); });
+  test('niz projekata ne kreće od 1 u novoj godini', () => { expect(sljedeciBrojProjekta(pr, 'Aksilap534', 2027)).toBe('a534-119/2027'); expect(sljedeciBrojProjekta(pr, 'Studio Bokalab', 2027)).toBe('bl-38/27'); });
+  test('zauzet je isti redni broj istog ureda, i s drugom godinom', () => { expect(zauzetBroj(pr, 'BL-37/2027')?.id).toBe('p2'); expect(zauzetBroj(pr, 'a534-37/2026')).toBeUndefined(); expect(zauzetBroj(pr, 'bl-37/26', 'p2')).toBeUndefined(); expect(zauzetBroj(pr, '')).toBeUndefined(); });
+  test('ponude oba ureda idu u jedan niz: prva je 272/2026, a u novoj godini slijedi 273/2027', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-12-30T12:00:00')); expect(novaPonuda([], 'Aksilap534').broj).toBe('272/2026');
+      vi.setSystemTime(new Date('2027-01-04T12:00:00')); expect(novaPonuda([{ broj: '272/2026' }], 'Studio Bokalab').broj).toBe('273/2027');
+    } finally { vi.useRealTimers(); }
+  });
   test('nova ponuda ne može dobiti zapis postojeće', () => expect(idPonude([{ id: 'po-270-2026' }], '270/2026')).not.toBe('po-270-2026'));
 });
 
@@ -78,7 +88,8 @@ describe('brisanje nacrta ponude', () => {
   test('brisanje poslane ponude ne mijenja brojeve', () => expect(pomak([p(273, 'poslana'), p(274)], 0)).toEqual([]));
   test('nacrt koji je već postao projekt zadržava broj', () => expect(pomak([p(273), p(274, 'nacrt', { projektId: 'p' })], 0)).toEqual([]));
   test('godina ostaje uz svoju ponudu', () => expect(pomak([p(273), { id: 'n', broj: '274/2027', status: 'nacrt' }], 0)).toEqual(['274/2027>273/2027']));
-  test('brojevi ponuda izdanih prije aplikacije ne dodjeljuju se ponovno', () => expect(pomak([p(268), p(270), p(271)], 0)).toEqual([]));
+  test('brojevi ponuda izdanih prije aplikacije ne dodjeljuju se ponovno', () => expect(pomak([p(268), p(270), p(271), p(273)], 0)).toEqual([]));
+  test('nakon brisanja probnih ponuda prva prava dobiva 272', () => expect(pomak([p(273), p(272), p(271)], 1)).toEqual(['273/2026>272/2026']));
   test('dvostruki broj se ne oslobađa', () => expect(pomak([p(273), { ...p(273), id: 'd' }, p(274)], 0)).toEqual([]));
 });
 

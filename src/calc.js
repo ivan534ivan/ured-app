@@ -44,12 +44,19 @@ export function obrociIzDinamike(oznaka, iznos) {
 // Broj projekta (vlastita numeracija ureda); broj ponude ostaje u polju "broj"
 export const brojP = (p) => p.brojProjekta || '';
 export const oznakaP = (p) => (p.brojProjekta ? p.brojProjekta : 'bez broja');
-const kljuc = (b) => { const [n, g] = String(b || '').split('/'); return (+g || 0) * 100000 + (parseInt(n) || 0); };
+// Oblik: prefiks ureda, redni broj i godina, npr. a534-118/2026 ili bl-37/26 (stariji zapisi mogu biti bez prefiksa)
+const dijelovi = (b) => { const m = String(b || '').trim().match(/^(?:([a-z]+\d*)-)?(\d+)\s*\/\s*(\d{4}|\d{2})$/i); return m ? { prefiks: (m[1] || '').toLowerCase(), n: +m[2], god: m[3] } : null; };
+const kljuc = (b) => { const d = dijelovi(b); return d ? (+d.god + (d.god.length === 2 ? 2000 : 0)) * 100000 + d.n : 0; };
 export const sortProjekti = (l) => l.sort((x, y) => kljuc(y.brojProjekta) - kljuc(x.brojProjekta) || kljuc(y.broj) - kljuc(x.broj));
-export function sljedeciBrojProjekta(projekti, godina = new Date().getFullYear()) {
-  const n = projekti.map((p) => String(p.brojProjekta || '').split('/')).filter(([, g]) => +g === godina).map(([n]) => parseInt(n) || 0);
-  return (Math.max(0, ...n) + 1) + '/' + godina;
+// Svaki ured ima svoj niz koji teče od osnutka tvrtke i ne kreće od 1 u novoj godini
+export const PREFIKS = { Aksilap534: 'a534', 'Studio Bokalab': 'bl' };
+export function sljedeciBrojProjekta(projekti, ured, godina = new Date().getFullYear()) {
+  const pf = PREFIKS[ured], niz = projekti.map((p) => dijelovi(p.brojProjekta)).filter((d) => d && d.prefiks === pf).sort((a, b) => b.n - a.n);
+  return pf + '-' + ((niz[0]?.n || 0) + 1) + '/' + (niz[0]?.god.length === 2 ? String(godina).slice(2) : godina); // godina u obliku koji ured već koristi
 }
+const sazmi = (b) => { const d = dijelovi(b); return d ? d.prefiks + '-' + d.n : String(b || '').trim().toLowerCase(); };
+// Projekt koji već ima isti redni broj u istom uredu, bez obzira na godinu
+export const zauzetBroj = (projekti, broj, osimId) => (broj ? projekti.find((p) => p.id !== osimId && p.brojProjekta && sazmi(p.brojProjekta) === sazmi(broj)) : undefined);
 
 // Mjesečne stavke (stručni nadzor); mjesec je oblika GGGG-MM
 const MJESECI = ['siječanj', 'veljača', 'ožujak', 'travanj', 'svibanj', 'lipanj', 'srpanj', 'kolovoz', 'rujan', 'listopad', 'studeni', 'prosinac'];

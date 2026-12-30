@@ -78,7 +78,8 @@ export const zbrojFaze = (po, o) => (po.stavke || []).filter((s) => s.faza === o
 export const ukupnoPonude = (po) => (po.vrsta ? ukupnoDodatno(po) : (po.faze || []).reduce((a, o) => a + zbrojFaze(po, o), 0));
 
 // Ponude do ovog broja izdane su prije aplikacije (mapa ponuda), pa se njihovi brojevi ne dodjeljuju ponovno
-const ZADNJI_IZVAN = 269;
+// (jedan niz za oba ureda, koji se nastavlja i u novoj godini; prva prava ponuda iz aplikacije je 272/2026)
+const ZADNJI_IZVAN = 271;
 export function novaPonuda(ponude, ured) {
   const god = new Date().getFullYear();
   const brojevi = ponude.map((p) => parseInt(p.broj)).filter((n) => n > 0);
@@ -191,7 +192,7 @@ export function Ponuda({ po, ponude = [], projekti = [], investitori, suradnici,
     const pid = 'p' + d.broj.replace(/\W+/g, '_') + '_' + uid();
     const faze = fazeIzPonude(d, pid);
     const naziv = d.narucitelj + (d.lokacija ? ' (' + d.lokacija.replace(/^(u|na)\s+/i, '') + ')' : '');
-    zapisi.push({ kolekcija: 'projekti', id: pid, podaci: { brojProjekta: sljedeciBrojProjekta(projekti), broj: d.broj, naziv, vrsta: d.vrsta || 'projektiranje', nositelj: d.ured, investitorId: invId || '', napomena: 'Iz ponude ' + d.broj + ' (aplikacija).', faze, zadaci: [], ...lokacijaIzPonude(d), ...(d.projektniZadatak ? { projektniZadatak: d.projektniZadatak } : {}) } });
+    zapisi.push({ kolekcija: 'projekti', id: pid, podaci: { brojProjekta: sljedeciBrojProjekta(projekti, d.ured), broj: d.broj, naziv, vrsta: d.vrsta || 'projektiranje', nositelj: d.ured, investitorId: invId || '', napomena: 'Iz ponude ' + d.broj + ' (aplikacija).', faze, zadaci: [], ...lokacijaIzPonude(d), ...(d.projektniZadatak ? { projektniZadatak: d.projektniZadatak } : {}) } });
     const x = { ...d, status: 'prihvacena', projektId: pid, investitorId: invId || '' };
     zapisi.push({ kolekcija: 'ponude', id: d.id, podaci: bez(x) });
     try { await spremiZajedno(zapisi); } catch (e) { return alert('Projekt nije napravljen: ' + e.message); }
@@ -228,6 +229,7 @@ export function Ponuda({ po, ponude = [], projekti = [], investitori, suradnici,
           <h1>Ponuda {d.broj}{d.vrsta ? ' · ' + DODATNO[d.vrsta].naziv : ''} <span className={'pill p-' + d.status}>{STATUS_PONUDE[d.status]}</span></h1>
           <div className="card form">
             <label><span>Broj ponude</span><input value={d.broj} onChange={(e) => ch('broj', e.target.value)} /></label>
+            {ponude.some((x) => x.id !== d.id && rbr(x) && rbr(x) === rbr(d)) && <p className="err small" role="alert">Redni broj {rbr(d)} već ima druga ponuda u aplikaciji.</p>}
             <label><span>Datum</span><input type="date" value={d.datum} onChange={(e) => ch('datum', e.target.value)} /></label>
             <label><span>Ured koji izdaje</span><select value={d.ured} onChange={(e) => ch('ured', e.target.value)}>{Object.keys(URED_PODACI).map((u) => <option key={u}>{u}</option>)}</select></label>
             <label><span>Status</span><select value={d.status} disabled={!!prihvacena} onChange={(e) => ch('status', e.target.value)}>{Object.entries(STATUS_PONUDE).filter(([k]) => !d.vrsta || k !== 'prihvacena' || d.status === k).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>

@@ -4,7 +4,7 @@ import { oznakaVerzije, pratiGreske } from './spremanje.js';
 import { IznosObroka, BrojRacuna, StatusObroka, potvrdiUred, Povijest, PodsjetnikKopije } from './Zastita.jsx';
 import { Postavke } from './Postavke.jsx';
 import { DOZVOLJENI, UREDI } from './config.js';
-import { brojP, oznakaP, sortProjekti, sljedeciBrojProjekta, eur, zbroj, surFaze, fakturiranoFaze, uid, STATUS_IZRADE, STATUS_RATE, FAZE, obrociIzDinamike, ovajMjesec, dioUreda, uUredu, uredFaze, idPonude } from './calc.js';
+import { brojP, oznakaP, sortProjekti, sljedeciBrojProjekta, zauzetBroj, eur, zbroj, surFaze, fakturiranoFaze, uid, STATUS_IZRADE, STATUS_RATE, FAZE, obrociIzDinamike, ovajMjesec, dioUreda, uUredu, uredFaze, idPonude } from './calc.js';
 import { Nadzori } from './Nadzor.jsx';
 import { DODATNO, DodatnaUProjektu, LokacijaProjekta, ukupnoDodatno } from './Dodatno.jsx';
 const seedSuradnici = []; // jednokratni uvoz obavljen 2026-12-21
@@ -182,20 +182,13 @@ function Pregled({ projekti, ponude, otvori, otvoriPonudu }) {
 
 function Projekti({ projekti, invMap, otvori }) {
   const bezBroja = projekti.filter((p) => !p.brojProjekta);
-  const dodijeliSve = async () => {
-    if (!confirm('Dodijeliti brojeve projekata (' + bezBroja.length + ') redom po brojevima ponuda, posebno za svaku godinu? Svaki broj možete poslije promijeniti.')) return;
-    const kljuc = (b) => { const [n, g] = String(b).split('/'); return [+g || 0, parseInt(n) || 0]; };
-    const red = [...bezBroja].sort((a, b) => { const [ga, na] = kljuc(a.broj), [gb, nb] = kljuc(b.broj); return ga - gb || na - nb; });
-    const sad = [...projekti];
-    for (const p of red) { const g = kljuc(p.broj)[0] || new Date().getFullYear(); const b = sljedeciBrojProjekta(sad, g); const k = { ...p, brojProjekta: b }; sad.splice(sad.indexOf(p), 1, k); await spremi('projekti', p.id, bez(k)); }
-  };
   const [ured, setUred] = useState('');
   const [q, setQ] = useState('');
   const lst = projekti.filter((p) => (!ured || uUredu(p, ured)) && (!q || (brojP(p) + ' ' + p.broj + ' ' + p.naziv + ' ' + (invMap[p.investitorId]?.ime || '')).toLowerCase().includes(q.toLowerCase())));
   return (
     <>
       <h1>Projekti</h1>
-      {bezBroja.length > 0 && <div className="card row small"><span>{bezBroja.length} projekata još nema broj projekta.</span><span className="sp" /><button onClick={dodijeliSve}>Dodijeli brojeve redom</button></div>}
+      {bezBroja.length > 0 && <div className="card row small"><span>{bezBroja.length} projekata još nema broj projekta. Otvorite projekt i upišite broj iz mape na disku, s prefiksom ureda (a534-… ili bl-…).</span></div>}
       <div className="row">
         <input placeholder="Traži…" value={q} onChange={(e) => setQ(e.target.value)} />
         <select value={ured} onChange={(e) => setUred(e.target.value)}><option value="">Svi uredi</option>{UREDI.map((u) => <option key={u}>{u}</option>)}</select>
@@ -210,6 +203,7 @@ function Projekti({ projekti, invMap, otvori }) {
 function Projekt({ p: izBaze, ponude, otvoriPonudu, sviProjekti = [], suradnici, investitori, invMap, otvoriInv, otvoriAnalizu, natrag }) {
   const [tab, setTab] = useState('faze');
   const [p, set, setISacekaj] = useProjekt(izBaze);
+  const sljedeci = sljedeciBrojProjekta(sviProjekti, p.nositelj);
   const s = zbroj(p);
   const inv = invMap[p.investitorId];
   const obrisiProjekt = () => {
@@ -222,8 +216,13 @@ function Projekt({ p: izBaze, ponude, otvoriPonudu, sviProjekti = [], suradnici,
       <button className="link-btn" onClick={natrag}>← Projekti</button>
       <h1>{brojP(p) ? brojP(p) + ' · ' : ''}{p.naziv}</h1>
       <div className="row muted small">
-        <label>Broj projekta <input style={{ width: 110 }} defaultValue={p.brojProjekta || ''} key={p.brojProjekta || ''} placeholder={sljedeciBrojProjekta(sviProjekti)} onBlur={(e) => e.target.value.trim() !== (p.brojProjekta || '') && set((k) => (k.brojProjekta = e.target.value.trim()))} /></label>
-        {!p.brojProjekta && <button className="link-btn small" onClick={() => set((k) => (k.brojProjekta = sljedeciBrojProjekta(sviProjekti)))}>dodijeli {sljedeciBrojProjekta(sviProjekti)}</button>}
+        <label>Broj projekta <input style={{ width: 110 }} defaultValue={p.brojProjekta || ''} key={p.brojProjekta || ''} placeholder={sljedeci} onBlur={(e) => {
+          const v = e.target.value.trim(), z = zauzetBroj(sviProjekti, v, p.id);
+          if (v === (p.brojProjekta || '')) return;
+          if (z) { e.target.value = p.brojProjekta || ''; return alert('Broj ' + v + ' već ima projekt „' + z.naziv + '”.'); }
+          set((k) => (k.brojProjekta = v));
+        }} /></label>
+        {!p.brojProjekta && <button className="link-btn small" onClick={() => set((k) => (k.brojProjekta = sljedeci))}>dodijeli sljedeći: {sljedeci}</button>}
         <span>· Ponuda br. {p.broj}</span>
       </div>
       <div className="row muted">
@@ -441,9 +440,11 @@ function Investitor({ i, projekti, otvoriProjekt, natrag }) {
 }
 
 function NoviProjekt({ investitori, projekti, gotovo }) {
-  const [d, setD] = useState({ brojProjekta: sljedeciBrojProjekta(projekti), broj: '', naziv: '', nositelj: UREDI[0], investitorId: '', iznosi: { A: '', B: '', C: '', D: '', E: '' } });
+  const [d, setD] = useState({ brojProjekta: sljedeciBrojProjekta(projekti, UREDI[0]), broj: '', naziv: '', nositelj: UREDI[0], investitorId: '', iznosi: { A: '', B: '', C: '', D: '', E: '' } });
   const spremiNovi = () => {
     if (!d.naziv) return alert('Upišite naziv projekta.');
+    const z = zauzetBroj(projekti, d.brojProjekta);
+    if (z) return alert('Broj ' + d.brojProjekta + ' već ima projekt „' + z.naziv + '”.');
     const id = 'p' + (d.brojProjekta || d.broj || 'novi').replace(/\W+/g, '_') + '_' + uid();
     const faze = Object.entries(d.iznosi).filter(([, v]) => +v > 0).map(([o, v]) => ({ id: id + o, oznaka: o, naziv: FAZE[o][0], pravilnik: FAZE[o][1], iznos: +v, status: 0, rok: '', suradnici: [], obroci: obrociIzDinamike(o, +v) }));
     spremi('projekti', id, { brojProjekta: d.brojProjekta, broj: d.broj, naziv: d.naziv, vrsta: 'projektiranje', nositelj: d.nositelj, investitorId: d.investitorId, napomena: '', faze, zadaci: [] }).then(() => gotovo(id));
@@ -455,7 +456,7 @@ function NoviProjekt({ investitori, projekti, gotovo }) {
         <label><span>Broj projekta</span><input value={d.brojProjekta} onChange={(e) => setD({ ...d, brojProjekta: e.target.value })} /></label>
         <label><span>Broj ponude</span><input placeholder="npr. 270/2026" value={d.broj} onChange={(e) => setD({ ...d, broj: e.target.value })} /></label>
         <label><span>Naziv</span><input value={d.naziv} onChange={(e) => setD({ ...d, naziv: e.target.value })} /></label>
-        <label><span>Nositelj</span><select value={d.nositelj} onChange={(e) => setD({ ...d, nositelj: e.target.value })}>{UREDI.map((u) => <option key={u}>{u}</option>)}</select></label>
+        <label><span>Nositelj</span><select value={d.nositelj} onChange={(e) => setD({ ...d, nositelj: e.target.value, brojProjekta: d.brojProjekta === sljedeciBrojProjekta(projekti, d.nositelj) ? sljedeciBrojProjekta(projekti, e.target.value) : d.brojProjekta })}>{UREDI.map((u) => <option key={u}>{u}</option>)}</select></label>
         <label><span>Investitor</span><select value={d.investitorId} onChange={(e) => setD({ ...d, investitorId: e.target.value })}><option value="">—</option>{investitori.map((i) => <option key={i.id} value={i.id}>{i.ime}</option>)}</select></label>
         {Object.keys(FAZE).map((o) => <label key={o}><span>{o} · {FAZE[o][0]} (€)</span><input type="number" value={d.iznosi[o]} onChange={(e) => setD({ ...d, iznosi: { ...d.iznosi, [o]: e.target.value } })} /></label>)}
         <p className="muted small">Obroci se stvaraju prema uobičajenoj dinamici iz ponuda (A 75/25, B 50/30/20, C 60/40, D i E 60/40). Iznose obroka možete poslije promijeniti u kartici Naplata.</p>
