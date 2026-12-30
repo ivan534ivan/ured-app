@@ -371,6 +371,11 @@ function Naplata({ p, s, set, suradnici }) {
   // faze iz pripojenog projekta imaju svoju ponudu
   const izDruge = (f) => !f.mjesecno && !f.dodatno && !!f.izProjekta && f.ponudaBroj !== p.broj, izGlavne = (f) => !f.mjesecno && !f.dodatno && !izDruge(f);
   const racuni = p.faze.flatMap((f) => f.obroci.filter((o) => o.racun).map((o) => ({ f, o })));
+  // kasnija ponuda u istom projektu može imati drugi ured koji fakturira
+  const uredGrupe = (je) => {
+    const l = p.faze.filter(je), ured = uredFaze(p, l[0]);
+    return <label className="small">· fakturira <select aria-label="Ured koji fakturira" value={ured} onChange={(e) => potvrdiUred(zbroj({ faze: l }).fakturirano, ured, e.target.value) && set((k) => k.faze.filter(je).forEach((f) => (f.nositelj = e.target.value)))}>{UREDI.map((u) => <option key={u}>{u}</option>)}</select></label>;
+  };
   return (
     <>
       <div className="kpis">
@@ -382,8 +387,8 @@ function Naplata({ p, s, set, suradnici }) {
       <h3>Ponude i računi</h3>
       <table><tbody>
         {(p.faze.length === 0 || p.faze.some(izGlavne)) && <tr><td>Ponuda</td><td>br. {p.broj}</td><td>Prihvaćena</td><td className="r">{eur(zbroj({ faze: p.faze.filter(izGlavne) }).ugovoreno)}</td></tr>}
-        {[...new Set(p.faze.filter(izDruge).map((f) => f.ponudaBroj))].map((b) => <tr key={'pon' + b}><td>Ponuda</td><td>br. {b}</td><td>Prihvaćena</td><td className="r">{eur(zbroj({ faze: p.faze.filter((f) => izDruge(f) && f.ponudaBroj === b) }).ugovoreno)}</td></tr>)}
-        {[...new Set(p.faze.filter((f) => f.dodatno).map((f) => f.ponudaBroj))].map((b) => <tr key={'int' + b}><td>Interijer</td><td>br. {b}</td><td>Prihvaćena</td><td className="r">{eur(zbroj({ faze: p.faze.filter((f) => f.dodatno && f.ponudaBroj === b) }).ugovoreno)}</td></tr>)}
+        {[...new Set(p.faze.filter(izDruge).map((f) => f.ponudaBroj))].map((b) => <tr key={'pon' + b}><td>Ponuda</td><td>br. {b} {uredGrupe((f) => izDruge(f) && f.ponudaBroj === b)}</td><td>Prihvaćena</td><td className="r">{eur(zbroj({ faze: p.faze.filter((f) => izDruge(f) && f.ponudaBroj === b) }).ugovoreno)}</td></tr>)}
+        {[...new Set(p.faze.filter((f) => f.dodatno).map((f) => f.ponudaBroj))].map((b) => <tr key={'int' + b}><td>Interijer</td><td>br. {b} {uredGrupe((f) => f.dodatno && f.ponudaBroj === b)}</td><td>Prihvaćena</td><td className="r">{eur(zbroj({ faze: p.faze.filter((f) => f.dodatno && f.ponudaBroj === b) }).ugovoreno)}</td></tr>)}
         {p.faze.filter((f) => f.mjesecno).map((f) => <tr key={f.id}><td>Nadzor</td><td>{f.ponudaBroj ? 'br. ' + f.ponudaBroj + ' · ' : ''}{f.naziv} · {eur(f.mjesecno.cijena)} mjesečno</td><td>{f.status === 3 ? 'Završen' : 'Predviđeno'}</td><td className="r">{eur(f.iznos)}</td></tr>)}
         {racuni.map(({ f, o }) => <tr key={o.id}><td>Račun</td><td>{o.racun} · {f.oznaka} {o.opis}</td><td><span className={'pill ' + o.status}>{STATUS_RATE[o.status]}</span></td><td className="r">{eur(o.iznos)}</td></tr>)}
       </tbody></table>
