@@ -50,13 +50,15 @@ const kljuc = (b) => { const d = dijelovi(b); return d ? (+d.god + (d.god.length
 export const sortProjekti = (l) => l.sort((x, y) => kljuc(y.brojProjekta) - kljuc(x.brojProjekta) || kljuc(y.broj) - kljuc(x.broj));
 // Svaki ured ima svoj niz koji teče od osnutka tvrtke i ne kreće od 1 u novoj godini
 export const PREFIKS = { Aksilap534: 'a534', 'Studio Bokalab': 'bl' };
+// Bokalabov niz kreće nakon 2021.; TC Jarun (bl-47/2021) preuzet je od Aksilapa sa starim brojem i ne pomiče ga
+const izvanNiza = (d) => d.prefiks === 'bl' && d.god.length === 4 && +d.god < 2022;
 // Zadnji redni brojevi iz mapa na disku (30. 12. 2026.); dio tih projekata nije unesen u aplikaciju
 const ZADNJA_MAPA = { a534: 119, bl: 39 };
 export function sljedeciBrojProjekta(projekti, ured, godina = new Date().getFullYear()) {
-  const pf = PREFIKS[ured], niz = projekti.map((p) => dijelovi(p.brojProjekta)).filter((d) => d && d.prefiks === pf).sort((a, b) => b.n - a.n);
+  const pf = PREFIKS[ured], niz = projekti.map((p) => dijelovi(p.brojProjekta)).filter((d) => d && d.prefiks === pf && !izvanNiza(d)).sort((a, b) => b.n - a.n);
   return pf + '-' + (Math.max(niz[0]?.n || 0, ZADNJA_MAPA[pf] || 0) + 1) + '/' + godina;
 }
-const sazmi = (b) => { const d = dijelovi(b); return d ? d.prefiks + '-' + d.n : String(b || '').trim().toLowerCase(); };
+const sazmi = (b) => { const d = dijelovi(b); return d ? d.prefiks + '-' + d.n + (izvanNiza(d) ? '/' + d.god : '') : String(b || '').trim().toLowerCase(); };
 // Projekt koji već ima isti redni broj u istom uredu, bez obzira na godinu
 export const zauzetBroj = (projekti, broj, osimId) => (broj ? projekti.find((p) => p.id !== osimId && p.brojProjekta && sazmi(p.brojProjekta) === sazmi(broj)) : undefined);
 

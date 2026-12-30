@@ -70,6 +70,7 @@ describe('brojevi', () => {
   test('svaki ured ima svoj niz projekata', () => { expect(sljedeciBrojProjekta(pr, 'Aksilap534', 2026)).toBe('a534-120/2026'); expect(sljedeciBrojProjekta(pr, 'Studio Bokalab', 2026)).toBe('bl-40/2026'); });
   test('niz projekata ne kreće od 1 u novoj godini', () => { expect(sljedeciBrojProjekta(pr, 'Aksilap534', 2027)).toBe('a534-120/2027'); expect(sljedeciBrojProjekta(pr, 'Studio Bokalab', 2027)).toBe('bl-40/2027'); });
   test('niz se nastavlja na najveći broj u aplikaciji', () => expect(sljedeciBrojProjekta([...pr, { id: 'x', brojProjekta: 'bl-40/2027' }], 'Studio Bokalab', 2027)).toBe('bl-41/2027'));
+  test('bl-47/2021 ne pomiče Bokalabov niz niti zauzima budući bl-47', () => { const l = [...pr, { id: 'j', brojProjekta: 'bl-47/2021' }]; expect(sljedeciBrojProjekta(l, 'Studio Bokalab', 2027)).toBe('bl-40/2027'); expect(zauzetBroj(l, 'bl-47/2027')).toBeUndefined(); expect(zauzetBroj(l, 'bl-47/2021')?.id).toBe('j'); });
   test('zauzet je isti redni broj istog ureda, i s drugom godinom', () => { expect(zauzetBroj(pr, 'BL-37/2027')?.id).toBe('p2'); expect(zauzetBroj(pr, 'a534-37/2026')).toBeUndefined(); expect(zauzetBroj(pr, 'bl-37/26', 'p2')).toBeUndefined(); expect(zauzetBroj(pr, '')).toBeUndefined(); });
   test('ponude oba ureda idu u jedan niz: prva je 272/2026, a u novoj godini slijedi 273/2027', () => {
     vi.useFakeTimers();
