@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { spremi } from './firebase.js';
-import { eur, uid, iznos, fakturiranoFaze, ovajMjesec, mjesecTekst, oznakaP } from './calc.js';
-import { fazaNadzora, ukupnoNadzor, provjeriNadzor } from './Nadzor.jsx';
+import { eur, uid, iznos, fakturiranoFaze, ovajMjesec, oznakaP } from './calc.js';
+import { fazaNadzora, ukupnoNadzor, provjeriNadzor, postotak } from './Nadzor.jsx';
 
 // Ponude za stručni nadzor i interijer: izdaju se u kartici Ponude (polje "vrsta") i mogu se vezati uz projekt.
 // U faze i naplatu projekta ulaze tek kad ih investitor prihvati; te faze pamte broj i id ponude.
@@ -15,7 +15,7 @@ const obroci = (din, iz) => {
 export const DODATNO = {
   nadzor: {
     oznaka: 'SN', naziv: 'Stručni nadzor',
-    novo: () => ({ nadzor: { naziv: 'Stručni nadzor građenja', cijena: '', od: ovajMjesec(), mjeseci: 8, prijava: '', izvjesce: '' } }),
+    novo: () => ({ nadzor: { naziv: 'Stručni nadzor građenja', radovi: 'gradnji', skupina: '3.b', cijena: '', od: ovajMjesec(), mjeseci: 8, produljenje: 80, neaktivnost: 50, prijava: 100, izvjesce: 200, izvjesceGl: 200, putni: false } }),
     ukupno: (po) => ukupnoNadzor(po.nadzor),
     greska: (po) => provjeriNadzor(po.nadzor),
     faze: (po, pid) => [fazaNadzora({ ...po.nadzor, nositelj: po.ured }, pid)]
@@ -89,13 +89,18 @@ export function CijeneDodatne({ d, setD, poM2 }) {
     return (
       <><h3>Nadzor i cijena</h3>
         <div className="card form">
-          {polje('naziv', 'Naziv')}
+          {polje('radovi', 'Nadzor pri (vrsta radova)', { placeholder: 'npr. gradnji, rekonstrukciji i nadogradnji' })}
+          {polje('skupina', 'Skupina građevine')}
           {polje('cijena', 'Mjesečni iznos (€, bez PDV-a)', { type: 'number', step: '0.01', min: 0 })}
-          {polje('od', 'Prvi mjesec', { type: 'month', placeholder: '2027-01' })}
-          {polje('mjeseci', 'Predviđeno trajanje (mjeseci)', { type: 'number', min: 1, max: 60 })}
-          {polje('prijava', 'Prijava gradilišta (€, ako se naplaćuje)', { type: 'number', step: '0.01', min: 0 })}
-          {polje('izvjesce', 'Završno izvješće (€, ako se naplaćuje)', { type: 'number', step: '0.01', min: 0 })}
-          <p className="muted small">Trajanje je procjena. Kad ponuda bude prihvaćena, u Naplati projekta mjesece možete dodavati ili nadzor završiti ranije.</p>
+          {polje('od', 'Prvi mjesec (za naplatu)', { type: 'month', placeholder: '2027-01' })}
+          {polje('mjeseci', 'Pretpostavljeno trajanje (mjeseci)', { type: 'number', min: 1, max: 60 })}
+          {polje('produljenje', 'Mjesec nakon tog trajanja (% iznosa)', { type: 'number', min: 0, max: 100 })}
+          {polje('neaktivnost', 'Mjesec bez aktivnosti nakon tog trajanja (%)', { type: 'number', min: 0, max: 100 })}
+          {polje('prijava', 'Prijava gradilišta (€)', { type: 'number', step: '0.01', min: 0 })}
+          {polje('izvjesce', 'Završno izvješće nadzornog inženjera (€)', { type: 'number', step: '0.01', min: 0 })}
+          {polje('izvjesceGl', 'Završno izvješće glavnog nadzornog inženjera (€)', { type: 'number', step: '0.01', min: 0 })}
+          <label className="chk"><input type="checkbox" checked={!!d.nadzor.putni} onChange={(e) => setD((y) => ({ ...y, nadzor: { ...y.nadzor, putni: e.target.checked } }))} /> troškovi putovanja i smještaja naplaćuju se zasebno</label>
+          <p className="muted small">Jednokratni iznosi i postoci preuzeti su iz ponude 244/2026. Stavke bez iznosa ne ulaze u ponudu. Dogovor s investitorom (npr. broj dolazaka) upišite u dodatnu napomenu, ulazi u točku III.</p>
         </div></>
     );
   }
@@ -120,30 +125,59 @@ export function CijeneDodatne({ d, setD, poM2 }) {
 }
 
 // ---------- tekst ponude ----------
-export function TekstDodatne({ d, u, B, PB }) {
-  const N = d.vrsta === 'nadzor', n = d.nadzor, uk = ukupnoDodatno(d);
-  const st = N ? [] : stavkeInt(d);
-  const br = (v) => +v || 0;
-  const mj = Math.round(br(n?.mjeseci));
-  const mjeseci = mj === 1 ? '1 mjesec' : mj + (mj % 10 >= 2 && mj % 10 <= 4 && !(mj > 10 && mj < 20) ? ' mjeseca' : ' mjeseci');
-  const redovi = N ? [[n.naziv + ', ' + iznos(n.cijena) + ' € mjesečno, predviđeno ' + mjeseci, br(n.cijena) * mj], ...(br(n.prijava) ? [['prijava gradilišta', n.prijava]] : []), ...(br(n.izvjesce) ? [['završno izvješće nadzornog inženjera', n.izvjesce]] : [])] : st.map((s) => [s.opis, s.iznos]);
-  const mjesto = <>{POVEZNO(d.gradjevina)}, k.č. {POVEZNO(d.cestice)}, k.o. {POVEZNO(d.ko)}{d.lokacija ? ', ' + d.lokacija : ''}</>;
+const brojMj = (n, gen) => (n === 1 ? (gen ? '1 mjeseca' : '1 mjesec') : n + (n % 10 >= 2 && n % 10 <= 4 && !(n > 10 && n < 20) ? ' mjeseca' : ' mjeseci'));
+const Valjanost = ({ d }) => <><h3>VI. Rok valjanosti ponude</h3><p>Sve eventualne promjene i dopune opsega izvršenja radova na zahtjev Naručitelja i Isporučitelja, rješavat će se pisanom dopunom ponudi.</p><p>Rok valjanosti ponude iznosi {d.rokValjanosti || 30} dana. Prihvaćanje ponude nalaže izradu i potpis Ugovora između dviju strana, sukladno prihvaćenoj i obostrano usuglašenoj ponudi.</p><p>S poštovanjem,</p></>;
+const Narucitelj = ({ d }) => <p>naručitelj: {d.narucitelj}<br />adresa: {d.adresa}{d.mob && <><br />mob: {d.mob}</>}{d.mail && <><br />mail: {d.mail}</>}</p>;
+const cestica = (d) => (/,| i /.test(d.cestice) ? 'na česticama oznaka' : 'na čestici oznake') + ' k.č. ' + POVEZNO(d.cestice) + ', k.o. ' + POVEZNO(d.ko) + (d.lokacija ? ', ' + d.lokacija : '');
+export function TekstDodatne(p) { return p.d.vrsta === 'nadzor' ? <TekstNadzora {...p} /> : <TekstInterijera {...p} />; }
+
+// Tekst i način obračuna prema ponudama ureda 244/2026 i 257/2026
+function TekstNadzora({ d, u, B, PB }) {
+  const n = d.nadzor, mj = Math.round(+n.mjeseci || 0);
+  const cijene = [
+    +n.prijava > 0 && ['prijava gradilišta', iznos(n.prijava) + ' eur', ' – jednokratna uplata'],
+    ['glavni nadzor, odnosno nadzor nad ispunjavanjem temeljnog zahtjeva meh. otpornosti i stabilnosti te instalacija vodoopskrbe i odvodnje', iznos(n.cijena) + ' eur/mjesečno', ''],
+    +n.izvjesce > 0 && ['završno izvješće nadzornog inženjera (za GO i ViO)', iznos(n.izvjesce) + ' eur', ' – jednokratna uplata'],
+    +n.izvjesceGl > 0 && ['završno izvješće glavnog nadzornog inženjera', iznos(n.izvjesceGl) + ' eur', ' – jednokratna uplata'],
+    n.putni && ['troškovi putovanja i smještaja stručnog nadzora na gradilište', 'uplata prema predočenim troškovima', '']
+  ].filter(Boolean);
+  const ovlastenje = u.ovlastenje.replace('građenja i nadzora nad građenjem', 'građenja i stručnog nadzora nad građenjem').replace('ovlašteni inženjeri arhitekture.', 'ovlašteni inženjeri arhitekture te osobe za provođenje stručnog nadzora.');
   return (
     <>
-      {B('uvod', <>
-        <p>naručitelj: {d.narucitelj}<br />adresa: {d.adresa}{d.mob && <><br />mob: {d.mob}</>}{d.mail && <><br />mail: {d.mail}</>}</p>
-        {N ? <p>za provedbu stručnog nadzora građenja {mjesto}.{+d.povrsina > 0 && ' Površina građevine iznosi oko ' + d.povrsina + ' m2.'}</p>
-          : <p>za izradu projekta interijera {mjesto}.{d.obuhvat && ' Projekt interijera obuhvaća: ' + d.obuhvat + '.'}{+d.povrsina > 0 && ' Površina obuhvaćena projektom iznosi oko ' + d.povrsina + ' m2.'}</p>}
+      {B('uvod', <><Narucitelj d={d} /><p>za provedbu <b>stručnog nadzora građenja</b> pri {POVEZNO(n.radovi)} {POVEZNO(d.gradjevina)} {cestica(d)}.</p></>)}
+      {PB('I')}
+      {B('I', <><h3>I. Projektni ured, ovlaštenja i potvrde o stručnim ispitima</h3><p>{ovlastenje}</p></>)}
+      {PB('II')}
+      {B('II', <>
+        <h3>II. Predmet ponude</h3>
+        <p>Prema važećem Zakonu o gradnji nadzor nad izgradnjom stambene građevine{n.skupina ? ' skupine ' + n.skupina : ''} podrazumijeva nadzor nad ispunjavanjem temeljnog zahtjeva mehaničke otpornosti i stabilnosti te instalacija vodoopskrbe i odvodnje, odnosno ostalih struka (elektroinstalacije, strojarske instalacije).</p>
+        <p><b>Nadzor započinje upisom u građevinski dnevnik svih sudionika u gradnji te obavljanjem pripremnih radova</b> (zaštita gradilišta, postavljanje građevinske ploče...). Nadzorni inženjer nadzire građenje u odnosu na usklađenost građenja s glavnim projektom, Zakonom o gradnji, posebnim propisima i pravilima struke. Nadzorni inženjer upoznaje pisanom obaviješću investitora sa svim nedostacima odnosno nepravilnostima koje uoči u glavnom projektu i tijekom građenja.</p>
+        <p><b>Nadzor završava izvedbom svih radova do pune gotovosti i sigurnosti, provjerom i puštanjem u pogon svih infrastrukturnih sustava (struja, rasvjeta, bojler, dizalica topline...) i sastavljanjem Završnih izvješća svih struka koje provode stručni nadzor.</b> Provođenje nadzora nije određeno brojem izlazaka na teren već prema potrebama gradilišta u intenzitetu koji je potreban da se svi radovi odrade kvalitetno. Obračun počinje s danom prijave početka gradilišta i završava s isporučenim završnim izvješćem nadzornog inženjera, odnosno zatvaranjem e-građevinskog dnevnika.</p>
       </>)}
+      {PB('III')}
+      {B('III', <><h3>III. Cijena ponude</h3><p>Pretpostavljeno trajanje radova je {brojMj(mj)}. Ukoliko se trajanje građenja produlji svaki slijedeći mjesec se obračunava sa {postotak(n.produljenje, 80)}% ponuđene cijene mjesečnog nadzora. Također, nakon {brojMj(mj, true)} u slučaju neaktivnosti na gradilištu za tekući mjesec se obračunava {postotak(n.neaktivnost, 50)}% ugovorenog mjesečnog paušala.{d.napomena && ' ' + d.napomena}</p></>)}
+      <p>{cijene.map(([l, iz, kraj], i) => <span key={l}>{i > 0 && <br />}{'abcde'[i]}) {l} – <b>{iz}{kraj}</b></span>)}</p>
+      {B('III-pdv', <p><i>Cijene su prikazane bez pdv-a te se tako i naplaćuju.</i></p>)}
+      {PB('IV')}
+      {B('IV', <><h3>IV. Predmet isporuke i obveze stručnog nadzora</h3>
+        <ul>{['Potpisati Ugovor o stručnom nadzoru s investitorom o obavljanju stručnog nadzora', 'Otvoriti e-građevinski dnevnik, provjeriti valjanost isprava i unijeti ih u e-građevinski dnevnik', 'Redovno unositi podatke u e-građevinski dnevnik pri njegovu otvaranju i daljnjem vođenju', 'Pratiti da se gradnja izvodi u skladu s građevinskom dozvolom i svim mapama glavnog projekta, odnosno izvedbenog projekta (ako je izrađen)', 'Pratiti da se pri ugradnji koriste građevni proizvodi s dokazima sukladnosti', 'Uvidjeti eventualne nepravilnosti te tražiti njihovo uklanjanje i/ili ispravljanje te zaustaviti radove ako postoji odstupanje od projekta', 'Unijeti u e-građevinski dnevnik sve ateste koje pribavlja izvođač (ukoliko ih voditelj gradilišta ne unese što je njegova obveza)', 'Unijeti u e-građevinski dnevnik sva tehnička ispitivanja koja ishođuje izvođač (ukoliko ih voditelj gradilišta ne unese što je njegova obveza)', 'Koordinacija izvođenja u skladu s izvedbenim projektom', 'Sastaviti i potpisati završno izvješće nadzornog inženjera i glavnog nadzornog inženjera', 'Unijeti u e-građevinski dnevnik sve potrebne izjave', 'Sudjelovati na tehničkom pregledu'].map((l) => <li key={l}>{l}</li>)}</ul></>)}
+      {PB('V')}
+      {B('V', <><h3>V. Način/dinamika plaćanja</h3><p>Obračun i plaćanje ugovorenih poslova obavit će se putem računa i u skladu s Ugovorom te prema ovoj ponudi:</p><ul className="dash"><li>Mjesečno</li><li>Po završetku izrade završnog izvješća</li></ul></>)}
+      {PB('VII')}
+      {B('VII', <Valjanost d={d} />)}
+    </>
+  );
+}
+
+function TekstInterijera({ d, u, B, PB }) {
+  const uk = ukupnoDodatno(d), st = stavkeInt(d);
+  return (
+    <>
+      {B('uvod', <><Narucitelj d={d} /><p>za izradu <b>projekta interijera</b> {POVEZNO(d.gradjevina)} {cestica(d)}.{d.obuhvat && ' Projekt interijera obuhvaća: ' + d.obuhvat + '.'}{+d.povrsina > 0 && ' Površina obuhvaćena projektom iznosi oko ' + d.povrsina + ' m2.'}</p></>)}
       {PB('I')}
       {B('I', <><h3>I. Projektni ured, ovlaštenja i potvrde o stručnim ispitima</h3><p>{u.ovlastenje}</p></>)}
       {PB('II')}
-      {B('II', N ? <>
-        <h3>II. Predmet ponude</h3><p>Stručni nadzor građenja uključuje:</p>
-        <ul><li>nadzor nad građenjem u skladu s građevinskom dozvolom, glavnim projektom i važećim propisima</li><li>redovite obilaske gradilišta i prisutnost u ključnim fazama radova</li><li>pregled građevinskog dnevnika i upis zapažanja nadzornog inženjera</li><li>provjeru dokaza o kvaliteti ugrađenih proizvoda i izvedenih radova</li><li>upozoravanje investitora i izvođača na nedostatke i praćenje njihova otklanjanja</li><li>izradu završnog izvješća nadzornog inženjera i sudjelovanje na tehničkom pregledu</li></ul>
-        <p>Ovom ponudom nisu obuhvaćene slijedeće usluge:</p>
-        <ul><li>projektantski nadzor</li><li>koordinator zaštite na radu na gradilištu</li><li>geodetski nadzor i geodetske usluge</li><li>ispitivanja materijala i kontrolna ispitivanja</li><li>vođenje projekta i ugovaranje izvođača</li></ul>
-      </> : <>
+      {B('II', <>
         <h3>II. Predmet ponude</h3><p>Ponuda uključuje:</p>
         <ul>{st.map((s) => <li key={s.id}>{s.opis}</li>)}</ul>
         <p>Ovom ponudom nisu obuhvaćene slijedeće usluge:</p>
@@ -153,21 +187,17 @@ export function TekstDodatne({ d, u, B, PB }) {
       {PB('III')}
       <h3 className="pb">III. Cijena ponude</h3>
       <table className="doc-tab"><thead><tr><th /><th>usluga</th><th className="r">ukupno (€)</th></tr></thead>
-        <tbody>{redovi.map(([l, iz], i) => <tr key={i}><td>{i + 1}</td><td>{l}</td><td className="r">{iznos(iz)}</td></tr>)}
-          <tr className="tot"><td className="tot" colSpan={2}>{N ? 'predviđeno ukupno' : 'sveukupno'} bez PDV-a</td><td className="r tot">{iznos(uk)}</td></tr>
-          {u.pdv ? <><tr><td colSpan={2}>PDV 25 %</td><td className="r">{iznos(uk * 0.25)}</td></tr><tr className="tot"><td className="tot" colSpan={2}>{N ? 'predviđeno ukupno' : 'sveukupno'} s PDV-om</td><td className="r tot">{iznos(uk * 1.25)}</td></tr></> : <tr><td colSpan={3} className="small">nije u sustavu PDV-a</td></tr>}</tbody></table>
-      {B('III-nap', <><p>{u.izdaje}</p>
-        {N && <p>Trajanje nadzora je procjena. Obračunava se stvarni broj mjeseci nadzora, pa konačan iznos može biti manji ili veći od predviđenog.</p>}
-        {d.napomena && <p>{d.napomena}</p>}</>)}
+        <tbody>{st.map((s, i) => <tr key={s.id}><td>{i + 1}</td><td>{s.opis}</td><td className="r">{iznos(s.iznos)}</td></tr>)}
+          <tr className="tot"><td className="tot" colSpan={2}>sveukupno bez PDV-a</td><td className="r tot">{iznos(uk)}</td></tr>
+          {u.pdv ? <><tr><td colSpan={2}>PDV 25 %</td><td className="r">{iznos(uk * 0.25)}</td></tr><tr className="tot"><td className="tot" colSpan={2}>sveukupno s PDV-om</td><td className="r tot">{iznos(uk * 1.25)}</td></tr></> : <tr><td colSpan={3} className="small">nije u sustavu PDV-a</td></tr>}</tbody></table>
+      {B('III-nap', <><p>{u.izdaje}</p>{d.napomena && <p>{d.napomena}</p>}</>)}
       {PB('IV')}
-      {B('IV', N ? <><h3>IV. Trajanje nadzora</h3><p>Predviđeni početak nadzora je {/^\d{4}-\d{2}$/.test(n.od) ? mjesecTekst(n.od) : '…'}, a predviđeno trajanje {mjeseci}. Nadzor započinje početkom građenja, a završava predajom završnog izvješća nadzornog inženjera.</p></>
-        : <><h3>IV. Predmet isporuke i rok izrade</h3><p>Projekt interijera predaje se investitoru u digitalnom obliku u pdf formatu. Rok izrade dogovara se s investitorom pri prihvaćanju ponude.</p></>)}
+      {B('IV', <><h3>IV. Predmet isporuke i rok izrade</h3><p>Projekt interijera predaje se investitoru u digitalnom obliku u pdf formatu. Rok izrade dogovara se s investitorom pri prihvaćanju ponude.</p></>)}
       {PB('V')}
       <h3>V. Način/dinamika plaćanja</h3>
-      <ul>{N ? <><li>Stručni nadzor – {iznos(n.cijena)} € mjesečno, račun se izdaje za svaki mjesec nadzora</li>{br(n.prijava) > 0 && <li>Prijava gradilišta – po prijavi gradilišta</li>}{br(n.izvjesce) > 0 && <li>Završno izvješće – po predaji završnog izvješća</li>}</>
-        : <><li>Svaka stavka – {d.dinamika.INT.map((r) => r.p + '% ' + r.t).join(', ')}</li><li>Računi će se izrađivati za svaku pojedinačnu stavku</li></>}</ul>
+      <ul><li>Svaka stavka – {d.dinamika.INT.map((r) => r.p + '% ' + r.t).join(', ')}</li><li>Računi će se izrađivati za svaku pojedinačnu stavku</li></ul>
       {PB('VII')}
-      {B('VII', <><h3>VI. Rok valjanosti ponude</h3><p>Sve eventualne promjene i dopune opsega izvršenja radova na zahtjev Naručitelja i Isporučitelja, rješavat će se pisanom dopunom ponudi.<br />Rok valjanosti ponude iznosi {d.rokValjanosti || 30} dana.<br />Prihvaćanje ponude nalaže izradu i potpis Ugovora između dviju strana, sukladno prihvaćenoj i obostrano usuglašenoj ponudi.</p><p>S poštovanjem,</p></>)}
+      {B('VII', <Valjanost d={d} />)}
     </>
   );
 }
