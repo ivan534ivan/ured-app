@@ -245,7 +245,7 @@ function Projekt({ p: izBaze, ponude, otvoriPonudu, otvoriProjekt, sviProjekti =
       <div className="tabs"><button className={tab === 'faze' ? 'tab on' : 'tab'} onClick={() => setTab('faze')}>Faze i zadaci</button><button className={tab === 'naplata' ? 'tab on' : 'tab'} onClick={() => setTab('naplata')}>Naplata</button><button className={tab === 'zadatak' ? 'tab on' : 'tab'} onClick={() => setTab('zadatak')}>Projektni zadatak</button></div>
       {tab === 'zadatak' ? <ZadatakProjekta p={p} set={set} otvoriAnalizu={otvoriAnalizu} /> : tab === 'faze' ? <Faze p={p} set={set} suradnici={suradnici} ponude={ponude} investitori={investitori} otvoriPonudu={otvoriPonudu} /> : <Naplata p={p} s={s} set={set} suradnici={suradnici} />}
       <h3>Napomena</h3>
-      <textarea defaultValue={p.napomena} onBlur={(e) => e.target.value !== p.napomena && set((k) => (k.napomena = e.target.value))} rows={3} />
+      <textarea key={p.napomena} defaultValue={p.napomena} onBlur={(e) => e.target.value !== p.napomena && set((k) => (k.napomena = e.target.value))} rows={3} />
       <Povijest dokument={p.id} />
       {podjela && <Podjela p={p} sviProjekti={sviProjekti} gotovo={natrag} odustani={() => setPodjela(false)} />}
       <div className="row"><span className="sp" />
@@ -387,8 +387,8 @@ function Naplata({ p, s, set, suradnici }) {
       <h3>Ponude i računi</h3>
       <table><tbody>
         {(p.faze.length === 0 || p.faze.some(izGlavne)) && <tr><td>Ponuda</td><td>br. {p.broj}</td><td>Prihvaćena</td><td className="r">{eur(zbroj({ faze: p.faze.filter(izGlavne) }).ugovoreno)}</td></tr>}
-        {[...new Set(p.faze.filter(izDruge).map((f) => f.ponudaBroj))].map((b) => <tr key={'pon' + b}><td>Ponuda</td><td>br. {b} {uredGrupe((f) => izDruge(f) && f.ponudaBroj === b)}</td><td>Prihvaćena</td><td className="r">{eur(zbroj({ faze: p.faze.filter((f) => izDruge(f) && f.ponudaBroj === b) }).ugovoreno)}</td></tr>)}
-        {[...new Set(p.faze.filter((f) => f.dodatno).map((f) => f.ponudaBroj))].map((b) => <tr key={'int' + b}><td>Interijer</td><td>br. {b} {uredGrupe((f) => f.dodatno && f.ponudaBroj === b)}</td><td>Prihvaćena</td><td className="r">{eur(zbroj({ faze: p.faze.filter((f) => f.dodatno && f.ponudaBroj === b) }).ugovoreno)}</td></tr>)}
+        {[...new Set(p.faze.filter(izDruge).map((f) => f.ponudaBroj))].map((b) => <tr key={'pon' + b}><td>Ponuda</td><td>{b ? 'br. ' + b : 'bez ponude'} {uredGrupe((f) => izDruge(f) && f.ponudaBroj === b)}</td><td>Prihvaćena</td><td className="r">{eur(zbroj({ faze: p.faze.filter((f) => izDruge(f) && f.ponudaBroj === b) }).ugovoreno)}</td></tr>)}
+        {[...new Set(p.faze.filter((f) => f.dodatno).map((f) => f.ponudaBroj))].map((b) => <tr key={'int' + b}><td>Interijer</td><td>{b ? 'br. ' + b : 'bez ponude'} {uredGrupe((f) => f.dodatno && f.ponudaBroj === b)}</td><td>Prihvaćena</td><td className="r">{eur(zbroj({ faze: p.faze.filter((f) => f.dodatno && f.ponudaBroj === b) }).ugovoreno)}</td></tr>)}
         {p.faze.filter((f) => f.mjesecno).map((f) => <tr key={f.id}><td>Nadzor</td><td>{f.ponudaBroj ? 'br. ' + f.ponudaBroj + ' · ' : ''}{f.naziv} · {eur(f.mjesecno.cijena)} mjesečno</td><td>{f.status === 3 ? 'Završen' : 'Predviđeno'}</td><td className="r">{eur(f.iznos)}</td></tr>)}
         {racuni.map(({ f, o }) => <tr key={o.id}><td>Račun</td><td>{o.racun} · {f.oznaka} {o.opis}</td><td><span className={'pill ' + o.status}>{STATUS_RATE[o.status]}</span></td><td className="r">{eur(o.iznos)}</td></tr>)}
       </tbody></table>
