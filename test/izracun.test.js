@@ -6,6 +6,7 @@ import { zbroj, dioUreda, obrociIzDinamike, sljedeciBrojProjekta, idPonude, poma
 import { novaPonuda, ukupnoPonude, zbrojFaze, fazeIzPonude, pomakniBrojeve, novaDodatna, URED_PODACI } from '../src/Ponude.jsx';
 import { fazaNadzora, ukupnoNadzor } from '../src/Nadzor.jsx';
 import { fazeDodatne, ukupnoDodatno } from '../src/Dodatno.jsx';
+import { kopijaKasni } from '../src/Zastita.jsx';
 import { faktorCijene, postotakCijene, novaAnaliza, KVALITETA } from '../src/analiza-podaci.js';
 
 const suma = (l) => Math.round(l.reduce((a, x) => a + x.iznos, 0) * 100) / 100;
@@ -78,4 +79,9 @@ describe('brisanje nacrta ponude', () => {
   test('nacrt koji je već postao projekt zadržava broj', () => expect(pomak([p(273), p(274, 'nacrt', { projektId: 'p' })], 0)).toEqual([]));
   test('godina ostaje uz svoju ponudu', () => expect(pomak([p(273), { id: 'n', broj: '274/2027', status: 'nacrt' }], 0)).toEqual(['274/2027>273/2027']));
   test('dvostruki broj se ne oslobađa', () => expect(pomak([p(273), { ...p(273), id: 'd' }, p(274)], 0)).toEqual([]));
+});
+
+test('podsjetnik za sigurnosnu kopiju javlja se nakon 7 dana', () => {
+  const sada = Date.parse('2027-01-08T10:00:00Z'), k = (vrijeme) => kopijaKasni({ vrijeme }, sada);
+  expect([k('2027-01-01T10:01:00Z'), k('2027-01-01T09:59:00Z'), kopijaKasni(null, sada), kopijaKasni(undefined, sada)]).toEqual([false, true, true, false]);
 });

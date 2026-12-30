@@ -72,10 +72,18 @@ export function Kontrola({ projekti, user }) {
         <tbody>{redci.map((r) => <tr key={r.u}><td>{r.u}</td><td className="r">{eur(r.ugovoreno)}</td><td className="r">{eur(r.fakturirano)}</td><td className="r">{eur(r.naplaceno)}</td><td className="r">{r.racuna}</td></tr>)}</tbody></table>
       <div className="card" role="status">
         {z === undefined ? <span className="muted">Učitavanje…</span> : z === null ? <span>Stanje još nije zapamćeno.</span> : <>
-          <b>{razlike.length === 0 ? 'Sve je jednako kao u zapamćenom stanju.' : fakt.length === 0 ? 'Fakturirani iznosi su nepromijenjeni.' : 'Promijenjeno fakturiranih stavki: ' + fakt.length + '.'}</b> <span className="muted">Zapamtio {osoba(z.tko)}, {kada(z.vrijeme)}{razlike.length > 0 ? ' · ukupno razlika: ' + razlike.length : ''}</span>
+          <b>{razlike.length === 0 ? 'Sve je jednako kao u zapamćenom stanju.' : fakt.length === 0 ? 'Fakturirani iznosi su nepromijenjeni.' : 'Promijenjeno fakturiranih stavki: ' + fakt.length + '.'}</b> <span className="muted">Zapamćeno: {osoba(z.tko)}, {kada(z.vrijeme)}{razlike.length > 0 ? ' · ukupno razlika: ' + razlike.length : ''}</span>
           {razlike.length > 0 && <table className="povijest"><tbody>{[...fakt, ...razlike.filter((r) => !r.fakturirano)].map((r, i) => <tr key={i}><td>{r.p}</td><td>{r.opis}</td><td><span className="muted">{r.staro}</span> → <b>{r.novo}</b></td></tr>)}</tbody></table>}</>}
         <div className="row"><button disabled={z === undefined} onClick={zapamti}>Zapamti sadašnje stanje</button><span className="muted">{poruka}</span></div>
       </div>
     </>
   );
+}
+
+// ---------- tjedni podsjetnik za sigurnosnu kopiju ----------
+export const kopijaKasni = (kopija, sada = Date.now()) => kopija !== undefined && !(kopija && sada - new Date(kopija.vrijeme).getTime() < 7 * 864e5);
+export const zadnjaKopija = (kopija) => (kopija ? 'Zadnja kopija: ' + osoba(kopija.tko) + ', ' + kada(kopija.vrijeme) + '.' : kopija === null ? 'Još nije zabilježena nijedna kopija.' : '');
+export function PodsjetnikKopije({ kopija, izvoz }) {
+  if (!kopijaKasni(kopija)) return null;
+  return <div className="card row podsjetnik" role="status"><span><b>Vrijeme je za tjednu sigurnosnu kopiju.</b> <span className="muted">{zadnjaKopija(kopija)} Datoteku spremite na disk ureda.</span></span><span className="sp" /><button className="primary" onClick={izvoz}>Preuzmi kopiju</button></div>;
 }

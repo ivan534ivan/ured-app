@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { spremi, spremiZajedno, postaviPolje } from './firebase.js';
-import { Povijest, Kontrola } from './Zastita.jsx';
+import { Povijest, Kontrola, zadnjaKopija } from './Zastita.jsx';
 import { oznakaP, eur, zbroj } from './calc.js';
 
 const SLOTOVI = [['ivan', 'Potpis – Ivan Petričec'], ['marko', 'Potpis – Marko Paliska'], ['pecatAksilap', 'Pečat – Aksilap534'], ['pecatBokalab', 'Pečat – Studio Bokalab']];
@@ -16,7 +16,7 @@ const ucitaj = (file) => new Promise((res, rej) => {
   r.onerror = rej; r.readAsDataURL(file);
 });
 
-export function Postavke({ user, sviProjekti = [], potpisi, izvoz, obrisani = [], ponude = [], zauzeti = [] }) {
+export function Postavke({ user, sviProjekti = [], potpisi, izvoz, kopija, obrisani = [], ponude = [], zauzeti = [] }) {
   const [poruka, setPoruka] = useState('');
   const postavi = async (k, file) => {
     if (!file) return;
@@ -55,7 +55,7 @@ export function Postavke({ user, sviProjekti = [], potpisi, izvoz, obrisani = []
       <p className="muted">Zadnjih 100 promjena iznosa, statusa i cijena. Povijest jednog projekta ili ponude vidite na dnu njihove stranice.</p>
       <Povijest otvoreno />
       <h2>Sigurnosna kopija</h2>
-      <p className="muted">Preuzima sve podatke (projekti, investitori, suradnici, ponude, analize i povijest promjena) u jednu datoteku. Preporuka: jednom mjesečno.</p>
+      <p className="muted">Preuzima sve podatke (projekti, investitori, suradnici, ponude, analize i povijest promjena) u jednu datoteku. Spremite je jednom tjedno; kad kasni, podsjetnik se pojavi na Pregledu. {zadnjaKopija(kopija)}</p>
       <button onClick={izvoz}>Preuzmi sigurnosnu kopiju</button>
     </>
   );

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { prijava, odjava, naPromjenuKorisnika, prati, pratiDokument, spremi, obrisi, dohvati } from './firebase.js';
+import { prijava, odjava, naPromjenuKorisnika, prati, pratiDokument, spremi, obrisi, dohvati, postaviPolje } from './firebase.js';
 import { oznakaVerzije, pratiGreske } from './spremanje.js';
-import { IznosObroka, BrojRacuna, StatusObroka, potvrdiUred, Povijest } from './Zastita.jsx';
+import { IznosObroka, BrojRacuna, StatusObroka, potvrdiUred, Povijest, PodsjetnikKopije } from './Zastita.jsx';
 import { Postavke } from './Postavke.jsx';
 import { DOZVOLJENI, UREDI } from './config.js';
 import { brojP, oznakaP, sortProjekti, sljedeciBrojProjekta, eur, zbroj, surFaze, fakturiranoFaze, uid, STATUS_IZRADE, STATUS_RATE, FAZE, obrociIzDinamike, ovajMjesec, dioUreda, uUredu, uredFaze, idPonude } from './calc.js';
@@ -65,6 +65,7 @@ function Ured({ user }) {
   const [ekran, setEkran] = useState({ s: 'pregled' });
   const [nijeSpremljeno, setNijeSpremljeno] = useState(null);
   const [krug, setKrug] = useState(0);
+  const [kopija, setKopija] = useState(undefined); // zadnja sigurnosna kopija
   useEffect(() => pratiGreske(setNijeSpremljeno), []);
 
   useEffect(() => {
@@ -75,7 +76,8 @@ function Ured({ user }) {
     const d = prati('ponude', (l) => setPonude(l.sort((x, y) => (y.broj.split('/')[1] - x.broj.split('/')[1]) || parseInt(y.broj) - parseInt(x.broj))), e);
     const f = pratiDokument('postavke', 'potpisi', setPotpisi, () => {});
     const g = prati('analize', (l) => setAnalize(l.sort((x, y) => (y.datum || '').localeCompare(x.datum || ''))), e);
-    return () => { a(); b(); c(); d(); f(); g(); };
+    const h = pratiDokument('postavke', 'kopija', (x) => setKopija(x?.zadnja || null), () => {});
+    return () => { a(); b(); c(); d(); f(); g(); h(); };
   }, []);
 
   const invMap = useMemo(() => Object.fromEntries(investitori.map((i) => [i.id, i])), [investitori]);
@@ -86,13 +88,14 @@ function Ured({ user }) {
     try { povijest = await dohvati('povijest'); } catch { alert('Povijest promjena nije dostupna, pa kopija sadrži samo podatke.'); }
     const blob = new Blob([JSON.stringify({ datum: new Date().toISOString(), projekti: sviProjekti, investitori, suradnici, ponude, analize, povijest }, null, 1)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'ured-kopija-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
+    postaviPolje('postavke', 'kopija', 'zadnja', { vrijeme: new Date().toISOString(), tko: user.email || '' }).catch(() => {});
   };
 
   let sadrzaj;
   if (greska) sadrzaj = <div className="card err">Greška baze: {greska}<br />Provjerite jesu li pravila baze postavljena i je li vaša adresa na popisu.</div>;
   else if (projekti === null) sadrzaj = <p>Učitavanje…</p>;
   else if (sviProjekti.length === 0) sadrzaj = <PraznaBaza />;
-  else if (ekran.s === 'pregled') sadrzaj = <Pregled projekti={projekti} ponude={ponude || []} otvoriPonudu={(id) => setEkran({ s: 'ponuda', id })} otvori={(id) => setEkran({ s: 'projekt', id })} />;
+  else if (ekran.s === 'pregled') sadrzaj = <><PodsjetnikKopije kopija={kopija} izvoz={izvoz} /><Pregled projekti={projekti} ponude={ponude || []} otvoriPonudu={(id) => setEkran({ s: 'ponuda', id })} otvori={(id) => setEkran({ s: 'projekt', id })} /></>;
   else if (ekran.s === 'projekti') sadrzaj = <Projekti projekti={projekti} invMap={invMap} otvori={(id) => setEkran({ s: 'projekt', id })} />;
   else if (ekran.s === 'projekt') {
     const p = projekti.find((x) => x.id === ekran.id);
@@ -113,7 +116,7 @@ function Ured({ user }) {
     const an = ekran.id && (analize || []).find((y) => y.id === ekran.id);
     sadrzaj = an ? <Analiza key={an.id} a={an} investitori={investitori} ponude={ponude} natrag={() => setEkran({ s: 'analiza' })} otvoriPonudu={(id) => setEkran({ s: 'ponuda', id })} otvoriProjekt={(id) => setEkran({ s: 'projekt', id })} />
       : <Analize analize={analize} ponude={ponude} invMap={invMap} otvori={(id) => setEkran({ s: 'analiza', id })} />;
-  } else if (ekran.s === 'postavke') sadrzaj = <Postavke user={user} sviProjekti={sviProjekti} potpisi={potpisi} izvoz={izvoz} obrisani={sviProjekti.filter((p) => p.obrisano)} ponude={ponude || []} zauzeti={projekti.map((p) => p.brojProjekta)} />;
+  } else if (ekran.s === 'postavke') sadrzaj = <Postavke user={user} sviProjekti={sviProjekti} potpisi={potpisi} izvoz={izvoz} kopija={kopija} obrisani={sviProjekti.filter((p) => p.obrisano)} ponude={ponude || []} zauzeti={projekti.map((p) => p.brojProjekta)} />;
   else if (ekran.s === 'novi') sadrzaj = <NoviProjekt investitori={investitori} projekti={projekti} gotovo={(id) => setEkran({ s: 'projekt', id })} />;
 
   return (
