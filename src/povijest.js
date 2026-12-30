@@ -11,10 +11,11 @@ function dodaj(out, opis, a, b, prikaz = tekst) {
 }
 const novac = (x) => (x === undefined || x === null || x === '' ? '—' : eur(+x));
 
+const stanjeP = (p) => (p.pripojenU ? 'pripojen drugom projektu' : p.obrisano ? 'obrisan' : 'aktivan');
 function projekt(a, b, out) {
   const svi = (p) => new Map((p?.faze || []).flatMap((f) => (f.obroci || []).map((o) => [f.id + '/' + o.id, { f, o }])));
   if (a && b) {
-    dodaj(out, 'Projekt', a.obrisano ? 'obrisan' : 'aktivan', b.obrisano ? 'obrisan' : 'aktivan');
+    dodaj(out, 'Projekt', stanjeP(a), stanjeP(b));
     dodaj(out, 'Ured nositelj', a.nositelj, b.nositelj);
     dodaj(out, 'Broj projekta', a.brojProjekta, b.brojProjekta);
   } else out.push({ opis: 'Projekt', staro: a ? 'postojao' : '—', novo: a ? 'trajno obrisan' : 'napravljen' });
@@ -68,8 +69,9 @@ export function usporedi(kolekcija, staro, novo) {
   return out;
 }
 
+// Pripojena faza zadržava ključ izvornog projekta, pa pripajanje nije razlika.
 // Kontrolno stanje: svi obroci sa svojim iznosima, statusima i brojevima računa u jednom trenutku
-export const stanjeObroka = (projekti) => Object.fromEntries(projekti.flatMap((p) => (p.faze || []).flatMap((f) => (f.obroci || []).map((o) => [p.id + '/' + f.id + '/' + o.id, {
+export const stanjeObroka = (projekti) => Object.fromEntries(projekti.filter((p) => !p.pripojenU).flatMap((p) => (p.faze || []).flatMap((f) => (f.obroci || []).map((o) => [(f.izProjekta || p.id) + '/' + f.id + '/' + o.id, {
   p: p.naziv + (p.obrisano ? ' (obrisan)' : ''), o: f.oznaka + ' · ' + o.opis, u: f.nositelj || p.nositelj, i: +o.iznos || 0, s: o.status, r: o.racun || ''
 }]))));
 export function usporediStanja(staro, novo) {

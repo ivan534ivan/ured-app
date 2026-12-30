@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { spremi, spremiZajedno, postaviPolje } from './firebase.js';
 import { Povijest, Kontrola, zadnjaKopija } from './Zastita.jsx';
 import { oznakaP, eur, zbroj } from './calc.js';
+import { odvoji } from './pripoji.js';
 
 const SLOTOVI = [['ivan', 'Potpis – Ivan Petričec'], ['marko', 'Potpis – Marko Paliska'], ['pecatAksilap', 'Pečat – Aksilap534'], ['pecatBokalab', 'Pečat – Studio Bokalab']];
 
@@ -26,6 +27,7 @@ export function Postavke({ user, sviProjekti = [], potpisi, izvoz, kopija, obris
   // broj obrisanog projekta mogao je u međuvremenu dobiti drugi projekt
   const vrati = ({ id, obrisano, ...x }) => { const zauzet = x.brojProjekta && zauzeti.includes(x.brojProjekta);
     return spremi('projekti', id, zauzet ? { ...x, brojProjekta: '' } : x).then(() => setPoruka('Projekt je vraćen.' + (zauzet ? ' Broj ' + x.brojProjekta + ' je zauzet, pa mu dodijelite novi.' : ''))).catch((e) => setPoruka('Greška: ' + e.message)); };
+  const naOdvajanje = (p) => Promise.resolve().then(() => spremiZajedno(odvoji(p, sviProjekti.find((x) => x.id === p.pripojenU), ponude))).then(() => setPoruka('Projekt je ponovno zaseban.')).catch((e) => setPoruka('Greška: ' + e.message));
   const zauvijek = async (p) => {
     if (!confirm('Trajno obrisati „' + p.naziv + '”? Podaci o naplati i zadacima ne mogu se vratiti.')) return;
     try {
@@ -47,9 +49,9 @@ export function Postavke({ user, sviProjekti = [], potpisi, izvoz, kopija, obris
         </div>))}
       </div>
       <p className="muted">{poruka}</p>
-      <h2>Obrisani projekti</h2>
-      {obrisani.length === 0 ? <p className="muted">Nema obrisanih projekata.</p> :
-        <table><tbody>{obrisani.map((p) => <tr key={p.id}><td><b>{oznakaP(p)}</b> · {p.naziv}<div className="muted small">obrisano {new Date(p.obrisano).toLocaleDateString('hr-HR')}</div></td><td className="r">{eur(zbroj(p).ugovoreno)}</td><td className="r"><button onClick={() => vrati(p)}>Vrati</button> <button className="opasno" onClick={() => zauvijek(p)}>Trajno obriši</button></td></tr>)}</tbody></table>}
+      <h2>Obrisani i pripojeni projekti</h2>
+      {obrisani.length === 0 ? <p className="muted">Nema ih.</p> :
+        <table><tbody>{obrisani.map((p) => <tr key={p.id}><td><b>{oznakaP(p)}</b> · {p.naziv}<div className="muted small">{p.pripojenU ? 'pripojeno projektu ' + (sviProjekti.find((x) => x.id === p.pripojenU)?.naziv || '—') : 'obrisano'} {new Date(p.obrisano).toLocaleDateString('hr-HR')}</div></td><td className="r">{p.pripojenU ? '' : eur(zbroj(p).ugovoreno)}</td><td className="r">{p.pripojenU ? <button onClick={() => naOdvajanje(p)}>Odvoji</button> : <><button onClick={() => vrati(p)}>Vrati</button> <button className="opasno" onClick={() => zauvijek(p)}>Trajno obriši</button></>}</td></tr>)}</tbody></table>}
       <Kontrola projekti={sviProjekti} user={user} />
       <h2>Povijest promjena</h2>
       <p className="muted">Zadnjih 100 promjena iznosa, statusa i cijena. Povijest jednog projekta ili ponude vidite na dnu njihove stranice.</p>

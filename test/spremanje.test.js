@@ -1,5 +1,7 @@
 // Provjere da nijedan korisnik ni prozor ne može neprimjetno pregaziti tuđe izmjene
-import { beforeEach, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
+import { pripoji, odvoji } from '../src/pripoji.js';
+import { zbroj, dioUreda } from '../src/calc.js';
 import { napraviSpremanje } from '../src/spremanje.js';
 import { usporedi, stanjeObroka, usporediStanja } from '../src/povijest.js';
 
@@ -75,4 +77,34 @@ test('kontrola otkriva promjenu iznosa, statusa, računa, ureda i nestali obrok'
 test('drukčiji redoslijed istih podataka iz baze nije promjena', () => {
   const p = (d) => ({ broj: '1/2026', status: 'nacrt', faze: ['A', 'B'], stavke: [], dinamika: d }), a = [{ p: 75 }, { p: 25 }], b = [{ p: 100 }];
   expect(usporedi('ponude', p({ B: b, A: a }), p({ A: a, B: b }))).toEqual([]);
+});
+describe('pripajanje projekta', () => {
+  const ob = (id, iznos, status = 'nije', racun = '') => ({ id, opis: '1. obrok', iznos, status, racun });
+  const cilj = { id: 'c', brojProjekta: 'bl-33/2026', broj: '239/2026', naziv: 'Kuća', nositelj: 'Studio Bokalab', napomena: '', zadaci: [], faze: [{ id: 'cA', oznaka: 'A', iznos: 100, obroci: [ob('1', 100, 'placeno', '9-01-1')] }] };
+  const izvor = { id: 'i', broj: '252/2026', naziv: 'Kuća – interijer', nositelj: 'Aksilap534', napomena: 'x', zadaci: [{ id: 'z', faza: 'iA', tekst: 't' }], faze: [{ id: 'iA', oznaka: 'A', iznos: 40.55, suradnici: [{ struka: 'S', iznos: 10 }], obroci: [ob('1', 20.55, 'izdano', '5'), ob('2', 20)] }, { id: 'iB', oznaka: 'B', iznos: 5, obroci: [ob('1', 5)] }] };
+  const primijeni = (l, zap) => { const m = new Map(l.map((x) => [x.id, x])); zap.filter((z) => z.kolekcija === 'projekti').forEach((z) => m.set(z.id, { id: z.id, ...z.podaci })); return [...m.values()]; };
+  const zbrojevi = (l) => ['Aksilap534', 'Studio Bokalab'].map((u) => zbroj({ faze: l.filter((p) => !p.obrisano).flatMap((p) => dioUreda(p, u).faze) }));
+  const prije = [cilj, izvor];
+  test('zbrojevi po uredu, računi i statusi ostaju isti', () => {
+    const l = primijeni(prije, pripoji(izvor, cilj));
+    expect(zbrojevi(l)).toEqual(zbrojevi(prije));
+    expect(usporediStanja(stanjeObroka(prije), stanjeObroka(l))).toEqual([]);
+    expect(l[0].faze.map((f) => f.oznaka)).toEqual(['A', 'INT 1', 'INT 2']);
+    expect(l[1]).toMatchObject({ pripojenU: 'c', faze: izvor.faze });
+    expect(l[0].napomena).toContain('252/2026');
+  });
+  test('ista oznaka faze dobiva broj ponude', () => expect(pripoji({ ...izvor, naziv: 'Dodatak' }, cilj)[0].podaci.faze.map((f) => f.oznaka)).toEqual(['A', 'A / 252', 'B']));
+  test('odvajanje vraća projekt s naplatom unesenom u međuvremenu', () => {
+    const l = primijeni(prije, pripoji(izvor, cilj)); l[0] = k(l[0]); l[0].faze[1].obroci[1].status = 'placeno';
+    const n = primijeni(l, odvoji(l[1], l[0]));
+    expect(zbrojevi(n)).toEqual(zbrojevi(l)); expect(n[0].faze).toEqual(cilj.faze); expect(n[1].obrisano).toBeUndefined();
+    expect(n[1].faze.map((f) => f.oznaka)).toEqual(['A', 'B']); expect(n[1].faze[0].obroci[1].status).toBe('placeno'); expect(n[1].zadaci).toEqual(izvor.zadaci);
+  });
+  test('ponude prelaze na zajednički projekt i vraćaju se', () => {
+    const po = { id: 'po', broj: '252/2026', projektId: 'i' }, zap = pripoji(izvor, cilj, [po]), z = zap[2];
+    expect(z).toMatchObject({ kolekcija: 'ponude', id: 'po', podaci: { projektId: 'c' } });
+    expect(odvoji(izvor, { id: 'c', ...zap[0].podaci }, [{ id: 'po', ...z.podaci }])[2].podaci).toEqual({ broj: '252/2026', projektId: 'i' });
+  });
+  test('ne može se pripojiti samome sebi ni dvaput', () => { expect(() => pripoji(cilj, cilj)).toThrow(); const c = primijeni(prije, pripoji(izvor, cilj))[0]; expect(() => pripoji(izvor, c)).toThrow(); expect(() => pripoji(c, { ...cilj, id: 'd', faze: [] })).toThrow('Prvo'); });
+  test('odvajanje ne gubi podatke kad zajedničkog projekta ili faza više nema', () => { const i = primijeni(prije, pripoji(izvor, cilj))[1]; expect(odvoji(i, undefined)[0].podaci.faze).toEqual(izvor.faze); expect(() => odvoji(i, cilj)).toThrow('uklonjene'); });
 });

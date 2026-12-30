@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { prijava, odjava, naPromjenuKorisnika, prati, pratiDokument, spremi, obrisi, dohvati, postaviPolje } from './firebase.js';
+import { prijava, odjava, naPromjenuKorisnika, prati, pratiDokument, spremi, spremiZajedno, obrisi, dohvati, postaviPolje } from './firebase.js';
 import { oznakaVerzije, pratiGreske } from './spremanje.js';
 import { IznosObroka, BrojRacuna, StatusObroka, potvrdiUred, Povijest, PodsjetnikKopije } from './Zastita.jsx';
 import { Postavke } from './Postavke.jsx';
 import { DOZVOLJENI, UREDI } from './config.js';
 import { brojP, oznakaP, sortProjekti, sljedeciBrojProjekta, zauzetBroj, eur, zbroj, surFaze, fakturiranoFaze, uid, STATUS_IZRADE, STATUS_RATE, FAZE, obrociIzDinamike, ovajMjesec, dioUreda, uUredu, uredFaze, idPonude } from './calc.js';
+import { pripoji } from './pripoji.js';
 import { Nadzori } from './Nadzor.jsx';
 import { DODATNO, DodatnaUProjektu, LokacijaProjekta, ukupnoDodatno } from './Dodatno.jsx';
 const seedSuradnici = []; // jednokratni uvoz obavljen 2026-12-21
@@ -99,7 +100,7 @@ function Ured({ user }) {
   else if (ekran.s === 'projekti') sadrzaj = <Projekti projekti={projekti} invMap={invMap} otvori={(id) => setEkran({ s: 'projekt', id })} />;
   else if (ekran.s === 'projekt') {
     const p = projekti.find((x) => x.id === ekran.id);
-    sadrzaj = p ? <Projekt key={p.id} p={p} ponude={ponude} otvoriPonudu={(id) => setEkran({ s: 'ponuda', id })} sviProjekti={projekti} suradnici={suradnici || []} investitori={investitori} invMap={invMap} otvoriAnalizu={(id) => setEkran({ s: 'analiza', id })} otvoriInv={(id) => setEkran({ s: 'investitor', id })} natrag={() => setEkran({ s: 'projekti' })} /> : <p>Projekt se učitava ili više ne postoji.</p>;
+    sadrzaj = p ? <Projekt key={p.id} p={p} otvoriProjekt={(id) => setEkran({ s: 'projekt', id })} ponude={ponude} otvoriPonudu={(id) => setEkran({ s: 'ponuda', id })} sviProjekti={projekti} suradnici={suradnici || []} investitori={investitori} invMap={invMap} otvoriAnalizu={(id) => setEkran({ s: 'analiza', id })} otvoriInv={(id) => setEkran({ s: 'investitor', id })} natrag={() => setEkran({ s: 'projekti' })} /> : <p>Projekt se učitava ili više ne postoji.</p>;
   } else if (ekran.s === 'investitori') sadrzaj = <Investitori investitori={investitori} projekti={projekti} otvori={(id) => setEkran({ s: 'investitor', id })} />;
   else if (ekran.s === 'investitor') {
     const i = invMap[ekran.id];
@@ -200,7 +201,7 @@ function Projekti({ projekti, invMap, otvori }) {
   );
 }
 
-function Projekt({ p: izBaze, ponude, otvoriPonudu, sviProjekti = [], suradnici, investitori, invMap, otvoriInv, otvoriAnalizu, natrag }) {
+function Projekt({ p: izBaze, ponude, otvoriPonudu, otvoriProjekt, sviProjekti = [], suradnici, investitori, invMap, otvoriInv, otvoriAnalizu, natrag }) {
   const [tab, setTab] = useState('faze');
   const [p, set, setISacekaj] = useProjekt(izBaze);
   const sljedeci = sljedeciBrojProjekta(sviProjekti, p.nositelj);
@@ -210,6 +211,13 @@ function Projekt({ p: izBaze, ponude, otvoriPonudu, sviProjekti = [], suradnici,
     const novac = s.fakturirano > 0 ? '\n\nPažnja: na projektu je fakturirano ' + eur(s.fakturirano) + ', od toga naplaćeno ' + eur(s.naplaceno) + '. Ti iznosi nestaju iz pregleda.' : '';
     if (!confirm('Obrisati projekt „' + (brojP(p) ? brojP(p) + ' · ' : '') + p.naziv + '”?' + novac + '\n\nProjekt možete vratiti u kartici Postavke.')) return;
     setISacekaj((k) => (k.obrisano = new Date().toISOString())).then(natrag).catch((e) => alert('Projekt nije obrisan: ' + e.message));
+  };
+  const drugi = sviProjekti.filter((x) => x.id !== p.id), isti = (x) => !!p.investitorId && x.investitorId === p.investitorId;
+  const pripojiProjektu = (id) => {
+    const cilj = drugi.find((x) => x.id === id);
+    if (!cilj || !ponude) return;
+    if (!confirm('Pripojiti „' + p.naziv + '” projektu „' + (brojP(cilj) ? brojP(cilj) + ' · ' : '') + cilj.naziv + '”?\n\nFaze prelaze u taj projekt sa svim obrocima, računima i statusima: ugovoreno ' + eur(s.ugovoreno) + ', fakturirano ' + eur(s.fakturirano) + ', naplaćeno ' + eur(s.naplaceno) + '. Iznosi i ured koji fakturira ostaju isti.\n\nProjekt možete ponovno odvojiti u kartici Postavke.')) return;
+    Promise.resolve().then(() => spremiZajedno(pripoji(p, cilj, ponude))).then(() => otvoriProjekt(cilj.id)).catch((e) => alert('Projekt nije pripojen: ' + e.message));
   };
   return (
     <>
@@ -237,7 +245,9 @@ function Projekt({ p: izBaze, ponude, otvoriPonudu, sviProjekti = [], suradnici,
       <h3>Napomena</h3>
       <textarea defaultValue={p.napomena} onBlur={(e) => e.target.value !== p.napomena && set((k) => (k.napomena = e.target.value))} rows={3} />
       <Povijest dokument={p.id} />
-      <div className="row"><span className="sp" /><button className="opasno" onClick={obrisiProjekt}>Obriši projekt</button></div>
+      <div className="row"><span className="sp" />
+        <select className="nova-faza" aria-label="Pripoji drugom projektu" value="" onChange={(e) => pripojiProjektu(e.target.value)}><option value="">Pripoji drugom projektu…</option>{[...drugi.filter(isti), ...drugi.filter((x) => !isti(x))].map((x) => <option key={x.id} value={x.id}>{oznakaP(x)} · {x.naziv}</option>)}</select>
+        <button className="opasno" onClick={obrisiProjekt}>Obriši projekt</button></div>
     </>
   );
 }
@@ -354,6 +364,8 @@ function SuradniciFaze({ f, fi, set, suradnici }) {
 const zbrojiFazu = (f) => { f.iznos = Math.round(f.obroci.reduce((a, o) => a + (+o.iznos || 0), 0) * 100) / 100; };
 
 function Naplata({ p, s, set, suradnici }) {
+  // faze iz pripojenog projekta imaju svoju ponudu
+  const izDruge = (f) => !f.mjesecno && !f.dodatno && !!f.izProjekta && f.ponudaBroj !== p.broj, izGlavne = (f) => !f.mjesecno && !f.dodatno && !izDruge(f);
   const racuni = p.faze.flatMap((f) => f.obroci.filter((o) => o.racun).map((o) => ({ f, o })));
   return (
     <>
@@ -365,7 +377,8 @@ function Naplata({ p, s, set, suradnici }) {
       </div>
       <h3>Ponude i računi</h3>
       <table><tbody>
-        {(p.faze.length === 0 || p.faze.some((f) => !f.mjesecno && !f.dodatno)) && <tr><td>Ponuda</td><td>br. {p.broj}</td><td>Prihvaćena</td><td className="r">{eur(zbroj({ faze: p.faze.filter((f) => !f.mjesecno && !f.dodatno) }).ugovoreno)}</td></tr>}
+        {(p.faze.length === 0 || p.faze.some(izGlavne)) && <tr><td>Ponuda</td><td>br. {p.broj}</td><td>Prihvaćena</td><td className="r">{eur(zbroj({ faze: p.faze.filter(izGlavne) }).ugovoreno)}</td></tr>}
+        {[...new Set(p.faze.filter(izDruge).map((f) => f.ponudaBroj))].map((b) => <tr key={'pon' + b}><td>Ponuda</td><td>br. {b}</td><td>Prihvaćena</td><td className="r">{eur(zbroj({ faze: p.faze.filter((f) => izDruge(f) && f.ponudaBroj === b) }).ugovoreno)}</td></tr>)}
         {[...new Set(p.faze.filter((f) => f.dodatno).map((f) => f.ponudaBroj))].map((b) => <tr key={'int' + b}><td>Interijer</td><td>br. {b}</td><td>Prihvaćena</td><td className="r">{eur(zbroj({ faze: p.faze.filter((f) => f.dodatno && f.ponudaBroj === b) }).ugovoreno)}</td></tr>)}
         {p.faze.filter((f) => f.mjesecno).map((f) => <tr key={f.id}><td>Nadzor</td><td>{f.ponudaBroj ? 'br. ' + f.ponudaBroj + ' · ' : ''}{f.naziv} · {eur(f.mjesecno.cijena)} mjesečno</td><td>{f.status === 3 ? 'Završen' : 'Predviđeno'}</td><td className="r">{eur(f.iznos)}</td></tr>)}
         {racuni.map(({ f, o }) => <tr key={o.id}><td>Račun</td><td>{o.racun} · {f.oznaka} {o.opis}</td><td><span className={'pill ' + o.status}>{STATUS_RATE[o.status]}</span></td><td className="r">{eur(o.iznos)}</td></tr>)}
