@@ -20,12 +20,12 @@ export function fazaNadzora(d, projektId) {
 }
 
 // Naplata prihvaćenog nadzora po mjesecima
-export function Nadzori({ p, set, uskladi }) {
+export function Nadzori({ p, set }) {
   if (!p.faze.some((f) => f.mjesecno)) return null;
   return (
     <>
       <h3>Stručni nadzor</h3>
-      {p.faze.map((f, fi) => f.mjesecno && <Nadzor key={f.id} p={p} f={f} izmijeni={(fn) => set((k) => { fn(k.faze[fi], k); if (k.faze[fi]?.id === f.id) { poredaj(k.faze[fi]); zbroji(k.faze[fi]); } uskladi(k); })} />)}
+      {p.faze.map((f, fi) => f.mjesecno && <Nadzor key={f.id} p={p} f={f} izmijeni={(fn) => set((k) => { fn(k.faze[fi], k); if (k.faze[fi]?.id === f.id) { poredaj(k.faze[fi]); zbroji(k.faze[fi]); } })} />)}
     </>
   );
 }

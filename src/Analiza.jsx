@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { spremi, obrisi } from './firebase.js';
-import { uid, FAZE } from './calc.js';
+import { uid, FAZE, idPonude } from './calc.js';
 import { STAVKE, NIJE_OBUHVACENO, novaPonuda } from './Ponude.jsx';
 import { NAMJENE, PAKETI, KVALITETA, DODACI, dopuni, aktivniDodaci, postotakCijene, PROGRAM, OBLIKOVANJE, FAZE_OPIS, KOEF, VRSTA_NAZIV, PAUSAL_DO, novaAnaliza, sobeAnalize, obracun, faktorCijene, skalirajStavku, upozorenja, projektniZadatak } from './analiza-podaci.js';
 
@@ -70,7 +70,7 @@ export function Analiza({ a: zapis, investitori, ponude, natrag, otvoriPonudu, o
     if (!ime) { idi('osnovno'); return alert('Upišite ime investitora.'); }
     if (!d.faze.length) return alert('Odaberite barem jednu fazu.');
     const p = { ...novaPonuda(ponude || [], ured), ...izAnalize() };
-    const id = 'po-' + p.broj.replace('/', '-');
+    const id = idPonude(ponude, p.broj);
     await spremi('ponude', id, p);
     set((k) => (k.ponudaId = id)); await zapisi(); otvoriPonudu(id);
   };

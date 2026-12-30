@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { spremi, obrisi } from './firebase.js';
-import { uid, FAZE, sljedeciBrojProjekta } from './calc.js';
+import { uid, FAZE, sljedeciBrojProjekta, iznos, idPonude } from './calc.js';
+import { DODATNO, ukupnoDodatno, uProjektu, izProjekta, fazeDodatne, prihvatiDodatnu, ponistiDodatnu, CijeneDodatne, TekstDodatne, opcijaProjekta } from './Dodatno.jsx';
 import { preuzmiPdf } from './pdf.js';
 
 // ---------- podaci ureda (zaglavlje i podnožje ponude) ----------
@@ -66,7 +67,6 @@ export const NIJE_OBUHVACENO = ['geomehanički elaborat', 'geodetski postupci (g
 
 const MJESECI = ['siječnja', 'veljače', 'ožujka', 'travnja', 'svibnja', 'lipnja', 'srpnja', 'kolovoza', 'rujna', 'listopada', 'studenog', 'prosinca'];
 const datumTekst = (d) => { if (!d) return ''; const [y, m, dd] = d.split('-'); return +dd + '. ' + MJESECI[+m - 1] + ' ' + y + '. godine'; };
-const iznos = (n) => (+n || 0).toLocaleString('hr-HR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const iznos0 = (n) => (+n || 0).toLocaleString('hr-HR');
 const nabroji = (l) => (l.length <= 1 ? l.join('') : l.slice(0, -1).join(', ') + ' i ' + l[l.length - 1]);
 const danas = () => new Date().toISOString().slice(0, 10);
@@ -74,7 +74,7 @@ const bez = ({ id, ...r }) => r;
 export const STATUS_PONUDE = { nacrt: 'Nacrt', poslana: 'Poslana', prihvacena: 'Prihvaćena', odbijena: 'Odbijena' };
 
 export const zbrojFaze = (po, o) => (po.stavke || []).filter((s) => s.faza === o).reduce((a, s) => a + (+s.iznos || 0), 0);
-export const ukupnoPonude = (po) => (po.faze || []).reduce((a, o) => a + zbrojFaze(po, o), 0);
+export const ukupnoPonude = (po) => (po.vrsta ? ukupnoDodatno(po) : (po.faze || []).reduce((a, o) => a + zbrojFaze(po, o), 0));
 
 export function novaPonuda(ponude, ured) {
   const god = new Date().getFullYear();
@@ -91,22 +91,28 @@ export function novaPonuda(ponude, ured) {
   };
 }
 
+// Ponuda za nadzor ili interijer, po želji odmah vezana uz projekt
+export function novaDodatna(ponude, vrsta, ured, projekt, investitori = []) {
+  return { ...novaPonuda(ponude, ured), vrsta, faze: [], stavke: [], dinamika: {}, prikaziM2: false, povrsina: '', ...(projekt ? izProjekta(projekt, investitori, ponude) : {}), ...(vrsta === 'interijer' ? { povrsina: '' } : {}), ...DODATNO[vrsta].novo() };
+}
+
 // ---------- popis ponuda ----------
-export function Ponude({ ponude, otvori }) {
+export function Ponude({ ponude, projekti = [], otvori }) {
+  const [vrsta, setVrsta] = useState('');
   if (ponude === null) return <p>Učitavanje…</p>;
-  const nova = (ured) => { const p = novaPonuda(ponude, ured); const id = 'po-' + p.broj.replace('/', '-'); spremi('ponude', id, p).then(() => otvori(id)); };
+  const nova = (ured) => { const p = vrsta ? novaDodatna(ponude, vrsta, ured) : novaPonuda(ponude, ured); const id = idPonude(ponude, p.broj); spremi('ponude', id, p).then(() => otvori(id)); };
   return (
     <>
-      <div className="row"><h1>Ponude</h1><span className="sp" /><span className="muted">Nova ponuda:</span><button className="primary" onClick={() => nova('Studio Bokalab')}>+ Studio Bokalab</button><button className="primary" onClick={() => nova('Aksilap534')}>+ Aksilap534</button></div>
+      <div className="row"><h1>Ponude</h1><span className="sp" /><label className="muted">Nova ponuda: <select value={vrsta} onChange={(e) => setVrsta(e.target.value)}><option value="">Projektna dokumentacija</option>{Object.entries(DODATNO).map(([k, x]) => <option key={k} value={k}>{x.naziv}</option>)}</select></label><button className="primary" onClick={() => nova('Studio Bokalab')}>+ Studio Bokalab</button><button className="primary" onClick={() => nova('Aksilap534')}>+ Aksilap534</button></div>
       {ponude.length === 0 ? <p className="muted">Još nema ponuda izrađenih u aplikaciji. Kliknite „Nova ponuda”.</p> :
         <table><thead><tr><th>Broj</th><th className="hm">Datum</th><th>Naručitelj</th><th className="hm">Lokacija</th><th className="hm">Ured</th><th className="r">Iznos</th><th>Status</th></tr></thead>
-          <tbody>{ponude.map((p) => <tr key={p.id} className="link" onClick={() => otvori(p.id)}><td><b>{p.broj}</b></td><td className="hm">{p.datum?.split('-').reverse().join('.')}.</td><td>{p.narucitelj || '—'}</td><td className="hm">{[p.cestice && 'k.č. ' + p.cestice, p.ko && 'k.o. ' + p.ko].filter(Boolean).join(', ')}</td><td className="hm">{p.ured}</td><td className="r">{iznos(ukupnoPonude(p))} €</td><td><span className={'pill p-' + p.status}>{STATUS_PONUDE[p.status]}</span></td></tr>)}</tbody></table>}
+          <tbody>{ponude.map((p) => <tr key={p.id} className="link" onClick={() => otvori(p.id)}><td><b>{p.broj}</b>{p.vrsta && <div className="small muted">{DODATNO[p.vrsta].naziv}{projekti.some((x) => x.id === p.projektId) ? ' · projekt ' + (projekti.find((x) => x.id === p.projektId).brojProjekta || 'bez broja') : ''}</div>}</td><td className="hm">{p.datum?.split('-').reverse().join('.')}.</td><td>{p.narucitelj || '—'}</td><td className="hm">{[p.cestice && 'k.č. ' + p.cestice, p.ko && 'k.o. ' + p.ko].filter(Boolean).join(', ')}</td><td className="hm">{p.ured}</td><td className="r">{iznos(ukupnoPonude(p))} €</td><td><span className={'pill p-' + p.status}>{STATUS_PONUDE[p.status]}</span></td></tr>)}</tbody></table>}
     </>
   );
 }
 
 // ---------- uređivanje jedne ponude ----------
-export function Ponuda({ po, projekti = [], investitori, suradnici, potpisi, natrag, otvoriProjekt, otvoriAnalizu }) {
+export function Ponuda({ po, ponude = [], projekti = [], investitori, suradnici, potpisi, natrag, otvoriProjekt, otvoriAnalizu }) {
   const [d, setD] = useState(po);
   const [ok, setOk] = useState('');
   const [prikaz, setPrikaz] = useState('obrazac');
@@ -126,12 +132,18 @@ export function Ponuda({ po, projekti = [], investitori, suradnici, potpisi, nat
   const setStavka = (id, k, v) => setD((x) => ({ ...x, stavke: x.stavke.map((s) => (s.id === id ? { ...s, [k]: v } : s)) }));
   const setDin = (o, i, k, v) => setD((x) => ({ ...x, dinamika: { ...x.dinamika, [o]: x.dinamika[o].map((r, j) => (j === i ? { ...r, [k]: v } : r)) } }));
 
+  const vezan = d.vrsta && projekti.find((x) => x.id === d.projektId);
+  const prihvacena = d.vrsta && uProjektu(d, vezan);
+  const odaberiProjekt = (id) => { const p = projekti.find((x) => x.id === id); setOk(''); setD((x) => { const n = p ? izProjekta(p, investitori, ponude) : { projektId: '' }; if (x.vrsta === 'interijer') delete n.povrsina; return { ...x, ...n }; }); };
+  const dodatna = (pr) => pr.then((r) => { if (r.greska) alert(r.greska); if (r.ponuda) { setD(r.ponuda); setOk('Spremljeno.'); } return r; }).catch((e) => alert('Nije spremljeno: ' + e.message));
+
   const uProjekt = async () => {
+    if (d.vrsta && DODATNO[d.vrsta].greska(d)) return alert(DODATNO[d.vrsta].greska(d));
     if (!confirm('Označiti ponudu kao prihvaćenu i napraviti projekt ' + d.broj + '?')) return;
     let invId = d.investitorId;
     if (!invId && d.narucitelj) { invId = 'i-' + uid(); await spremi('investitori', invId, { ime: d.narucitelj, vrsta: 'Fizička osoba', oib: '', adresa: d.adresa || '', kontakt: '', email: d.mail || '', tel: d.mob || '', iban: '', napomena: '' }); }
     const pid = 'p' + d.broj.replace(/\W+/g, '_') + '_' + uid();
-    const faze = d.faze.map((o) => {
+    const faze = d.vrsta ? fazeDodatne(d, pid) : d.faze.map((o) => {
       const iz = zbrojFaze(d, o);
       const din = d.dinamika[o] || [];
       const obroci = din.map((r, j) => ({ id: uid(), opis: (j + 1) + '. obrok · ' + r.t + ' (' + r.p + ' %)', iznos: Math.round(iz * r.p) / 100, status: 'nije', racun: '' }));
@@ -142,7 +154,7 @@ export function Ponuda({ po, projekti = [], investitori, suradnici, potpisi, nat
       return { id: pid + 'f' + o, oznaka: o, naziv: FAZE[o][0], pravilnik: FAZE[o][1], iznos: iz, status: 0, rok: '', suradnici: Object.entries(sur).map(([struka, iznos]) => ({ struka, iznos, suradnikId: '' })), obroci };
     });
     const naziv = d.narucitelj + (d.lokacija ? ' (' + d.lokacija.replace(/^(u|na)\s+/i, '') + ')' : '');
-    await spremi('projekti', pid, { brojProjekta: sljedeciBrojProjekta(projekti), broj: d.broj, naziv, vrsta: 'projektiranje', nositelj: d.ured, investitorId: invId || '', napomena: 'Iz ponude ' + d.broj + ' (aplikacija).', faze, zadaci: [], ...(d.projektniZadatak ? { projektniZadatak: d.projektniZadatak } : {}) });
+    await spremi('projekti', pid, { brojProjekta: sljedeciBrojProjekta(projekti), broj: d.broj, naziv, vrsta: d.vrsta || 'projektiranje', nositelj: d.ured, investitorId: invId || '', napomena: 'Iz ponude ' + d.broj + ' (aplikacija).', faze, zadaci: [], ...(d.projektniZadatak ? { projektniZadatak: d.projektniZadatak } : {}) });
     const x = { ...d, status: 'prihvacena', projektId: pid, investitorId: invId || '' };
     setD(x); await spremiP(x); otvoriProjekt(pid);
   };
@@ -166,7 +178,7 @@ export function Ponuda({ po, projekti = [], investitori, suradnici, potpisi, nat
           setTimeout(() => {
             setD((x) => { spremiP(x); return x; });
             const el = document.querySelector('.dokument .ispis-sadrzaj');
-            preuzmiPdf({ html: el ? el.innerHTML : '', ured: d.ured, uredPodaci: URED_PODACI[d.ured], kontakti: TEL, potpisi, naslov: 'Ponuda ' + d.broj }, 'Ponuda ' + d.broj.replace('/', '_') + ' - ' + (d.narucitelj || 'naručitelj') + '.pdf')
+            preuzmiPdf({ html: el ? el.innerHTML : '', ured: d.ured, uredPodaci: URED_PODACI[d.ured], kontakti: TEL, potpisi, naslov: 'Ponuda ' + d.broj }, 'Ponuda ' + d.broj.replace('/', '_') + (d.vrsta ? ' - ' + DODATNO[d.vrsta].naziv.toLowerCase() : '') + ' - ' + (d.narucitelj || 'naručitelj') + '.pdf')
               .catch((e) => alert('PDF nije napravljen: ' + e.message)).finally(() => setPdfRadi(false));
           }, 300);
         }}>{pdfRadi ? 'Izrađujem PDF…' : 'Preuzmi PDF'}</button>
@@ -174,13 +186,15 @@ export function Ponuda({ po, projekti = [], investitori, suradnici, potpisi, nat
       </div>
       {prikaz === 'tekst' ? <UredivTekst d={d} potpisi={potpisi} setD={(f) => { setD(f); setOk(''); }} /> : (
         <div className="noprint">
-          <h1>Ponuda {d.broj} <span className={'pill p-' + d.status}>{STATUS_PONUDE[d.status]}</span></h1>
+          <h1>Ponuda {d.broj}{d.vrsta ? ' · ' + DODATNO[d.vrsta].naziv : ''} <span className={'pill p-' + d.status}>{STATUS_PONUDE[d.status]}</span></h1>
           <div className="card form">
             <label><span>Broj ponude</span><input value={d.broj} onChange={(e) => ch('broj', e.target.value)} /></label>
             <label><span>Datum</span><input type="date" value={d.datum} onChange={(e) => ch('datum', e.target.value)} /></label>
             <label><span>Ured koji izdaje</span><select value={d.ured} onChange={(e) => ch('ured', e.target.value)}>{Object.keys(URED_PODACI).map((u) => <option key={u}>{u}</option>)}</select></label>
-            <label><span>Status</span><select value={d.status} onChange={(e) => ch('status', e.target.value)}>{Object.entries(STATUS_PONUDE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+            <label><span>Status</span><select value={d.status} disabled={!!prihvacena} onChange={(e) => ch('status', e.target.value)}>{Object.entries(STATUS_PONUDE).filter(([k]) => !d.vrsta || k !== 'prihvacena' || d.status === k).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+            {d.vrsta && <label><span>Vezano uz projekt</span><select value={vezan ? d.projektId : ''} disabled={!!prihvacena} onChange={(e) => odaberiProjekt(e.target.value)}><option value="">— nije vezano uz projekt —</option>{projekti.map((p) => <option key={p.id} value={p.id}>{opcijaProjekta(p)}</option>)}</select></label>}
           </div>
+          {prihvacena && <div className="card small">Ponuda je prihvaćena i njezine su faze u projektu. Promjena iznosa ovdje više ne mijenja projekt; naplatu vodite u projektu.</div>}
           {d.projektniZadatak && <div className="card row"><span>Izrađeno iz analize potreba. Projektni zadatak ({d.projektniZadatak.sobe.length} vrsta prostorija) prelazi u projekt kad ponuda bude prihvaćena.</span><span className="sp" /><button onClick={() => spremiP().then(() => otvoriAnalizu(d.analizaId))}>Otvori analizu</button></div>}
           {d.racun && <div className="card small"><b>Kako su izračunate početne cijene</b> <span className="muted">(samo za ured, ne ide u PDF)</span>
             <div>Obračunska površina {iznos0(d.racun.obracunska)} m²: {d.racun.povrsinski > 1 ? 'cijene iz predloška za 200 m² × ' + iznos(d.racun.povrsinski) : 'do 200 m² vrijedi paušal'}{d.racun.postotak ? ', povećanje ' + d.racun.postotak + ' %' : ''}{d.racun.dodaci.length > 0 && ' (' + d.racun.dodaci.join(', ') + ')'}.</div>
@@ -199,14 +213,14 @@ export function Ponuda({ po, projekti = [], investitori, suradnici, potpisi, nat
             <label><span>Čestica / čestice (k.č.)</span><input value={d.cestice} onChange={(e) => ch('cestice', e.target.value)} placeholder="npr. 2036/2 i 2036/1" /></label>
             <label><span>Katastarska općina (k.o.)</span><input value={d.ko} onChange={(e) => ch('ko', e.target.value)} placeholder="npr. Gornji Stenjevec" /></label>
             <label><span>Lokacija</span><input value={d.lokacija} onChange={(e) => ch('lokacija', e.target.value)} placeholder="npr. u Ulici Dubje (Perjavica, Zagreb)" /></label>
-            <label><span>Pretpostavljena površina građevine (m²)</span><input type="number" value={d.povrsina} onChange={(e) => ch('povrsina', e.target.value)} /></label>
+            <label><span>{d.vrsta === 'interijer' ? 'Površina interijera (m²)' : 'Pretpostavljena površina građevine (m²)'}</span><input type="number" value={d.povrsina} onChange={(e) => ch('povrsina', e.target.value)} /></label>
             {(d.bazeni || []).map((b, i) => (
               <label key={i}><span>Pretpostavljena površina bazena{(d.bazeni.length > 1) ? ' ' + (i + 1) : ''} (m²)</span>
                 <span className="row" style={{ margin: 0 }}><input type="number" value={b.povrsina} onChange={(e) => ch('bazeni', d.bazeni.map((x, j) => (j === i ? { ...x, povrsina: e.target.value } : x)))} />
                   <button className="x" title="Ukloni bazen" onClick={() => ch('bazeni', d.bazeni.filter((_, j) => j !== i))}>×</button></span></label>))}
-            <div><button className="link-btn small" onClick={() => ch('bazeni', [...(d.bazeni || []), { povrsina: '' }])}>+ dodaj bazen</button></div>
+            {!d.vrsta && <div><button className="link-btn small" onClick={() => ch('bazeni', [...(d.bazeni || []), { povrsina: '' }])}>+ dodaj bazen</button></div>}
           </div>
-          <h3>Faze i cijene</h3>
+          {d.vrsta ? <CijeneDodatne d={d} setD={(f) => { setD(f); setOk(''); }} poM2={poM2} /> : <><h3>Faze i cijene</h3>
           <div className="row">{Object.keys(STAVKE).map((o) => <label key={o} className="chk"><input type="checkbox" checked={d.faze.includes(o)} onChange={() => toggleFaza(o)} /> {o} · {NAZIV_SAZETAK[o]}</label>)}</div>
           <div className="row">
             <label className="chk"><input type="checkbox" checked={d.prikaziM2 !== false} onChange={(e) => ch('prikaziM2', e.target.checked)} /> prikaži cijenu po m² u sažetom izračunu</label>
@@ -227,15 +241,15 @@ export function Ponuda({ po, projekti = [], investitori, suradnici, potpisi, nat
                 {(d.dinamika[o] || []).map((r, i) => <span key={i} className="din"><input className="pct" type="number" value={r.p} onChange={(e) => setDin(o, i, 'p', +e.target.value)} />% <input value={r.t} onChange={(e) => setDin(o, i, 't', e.target.value)} /></span>)}
                 {(d.dinamika[o] || []).reduce((a, r) => a + (+r.p || 0), 0) !== 100 && <span className="err"> zbroj nije 100 %</span>}
               </div>
-            </div>))}
-          <div className="card row"><b>Sveukupno bez PDV-a</b><span className="sp" /><span className="muted">{poM2(uk)}</span><b>{iznos(uk)} €</b>{URED_PODACI[d.ured].pdv && <span className="muted">· s PDV-om {iznos(uk * 1.25)} €</span>}</div>
+            </div>))}</>}
+          <div className="card row"><b>{d.vrsta === 'nadzor' ? 'Predviđeno ukupno bez PDV-a' : 'Sveukupno bez PDV-a'}</b><span className="sp" /><span className="muted">{poM2(uk)}</span><b>{iznos(uk)} €</b>{URED_PODACI[d.ured].pdv && <span className="muted">· s PDV-om {iznos(uk * 1.25)} €</span>}</div>
           <h3>Dodatna napomena u ponudi (neobavezno)</h3>
           <textarea rows={3} value={d.napomena} onChange={(e) => ch('napomena', e.target.value)} />
           <div className="row" style={{ marginTop: 16 }}>
             <button className="primary" onClick={() => spremiP()}>Spremi</button>
-            {d.projektId && !projekti.some((x) => x.id === d.projektId) ? <span className="muted">Projekt iz ove ponude je obrisan. Možete ga vratiti u Postavkama.</span> : d.projektId ? <button onClick={() => otvoriProjekt(d.projektId)}>Otvori projekt {d.broj}</button> : <button onClick={uProjekt}>Prihvaćena → napravi projekt</button>}
+            {vezan ? <><button onClick={() => spremiP().then(() => otvoriProjekt(vezan.id))}>Otvori projekt</button>{prihvacena ? <button className="x" onClick={() => dodatna(ponistiDodatnu(d, vezan))}>Poništi prihvaćanje</button> : <button onClick={() => dodatna(prihvatiDodatnu(d, vezan)).then((r) => r?.ponuda && otvoriProjekt(vezan.id))}>Prihvaćena → dodaj u projekt</button>}</> : d.projektId && !projekti.some((x) => x.id === d.projektId) ? <span className="muted">Projekt iz ove ponude je obrisan. Možete ga vratiti u Postavkama.</span> : d.projektId ? <button onClick={() => otvoriProjekt(d.projektId)}>Otvori projekt {d.broj}</button> : <button onClick={uProjekt}>Prihvaćena → napravi projekt</button>}
             <span className="sp" />
-            {!d.projektId && <button onClick={() => confirm('Obrisati ponudu ' + d.broj + '?') && obrisi('ponude', d.id).then(natrag)}>Obriši ponudu</button>}
+            {(d.vrsta ? !prihvacena : !d.projektId) && <button onClick={() => confirm('Obrisati ponudu ' + d.broj + '?') && obrisi('ponude', d.id).then(natrag)}>Obriši ponudu</button>}
           </div>
         </div>
       )}
@@ -297,6 +311,7 @@ export function UredivTekst({ d, setD, potpisi }) {
         <div className="screen-only">{zaglavlje}</div>
         <div className="ispis-sadrzaj">
           <h2 className="doc-title">Ponuda br. {d.broj} od {datumTekst(d.datum)}</h2>
+          {d.vrsta ? <TekstDodatne d={d} u={u} B={B} PB={PB} /> : <>
           {B('uvod', <>
             <p>naručitelj: {d.narucitelj}<br />adresa: {d.adresa}{d.mob && <><br />mob: {d.mob}</>}{d.mail && <><br />mail: {d.mail}</>}</p>
             <p>za izradu projektne dokumentacije za manje zahtjevnu građevinu ({nabroji(faze.map((o) => KRATKO[o]))}) {d.gradjevina} {/,| i /.test(d.cestice) ? 'na obuhvatu kojeg čine čestice (ili dijelovi čestica) oznaka' : 'na čestici oznake'} k.č. {d.cestice}, k.o. {d.ko}{d.lokacija ? ', ' + d.lokacija : ''}, u svrhu ishođenja akta za gradnju i stvaranja uvjeta za gradnju. Pretpostavljena površina građevina iznosi {d.povrsina} m2.{bazeniTekst}</p>
@@ -349,6 +364,7 @@ export function UredivTekst({ d, setD, potpisi }) {
           <ul>{faze.map((o) => <li key={o} className={opc(o)}>Faza {o} – {(d.dinamika[o] || []).map((r) => r.p + '% ' + r.t).join(', ')}</li>)}<li>Računi će se izrađivati za svaku pojedinačnu fazu projekta</li></ul>
           {PB('VII')}
           {B('VII', <><h3>VII. Rok valjanosti ponude</h3><p>Sve eventualne promjene i dopune opsega izvršenja radova na zahtjev Naručitelja i Isporučitelja, rješavat će se pisanom dopunom ponudi.<br />Rok valjanosti ponude iznosi {d.rokValjanosti || 30} dana.<br />Prihvaćanje ponude nalaže izradu i potpis Ugovora između dviju strana, sukladno prihvaćenoj i obostrano usuglašenoj ponudi.</p><p>S poštovanjem,</p></>)}
+          </>}
           {PB('potpis')}
           <div className="doc-potpis">
             <div className="potpis">{potpisi?.ivan && <img src={potpisi.ivan} alt="" />}<div>Ivan Petričec, dipl.ing.arh.</div></div>

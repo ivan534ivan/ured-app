@@ -61,3 +61,6 @@ export const ovajMjesec = () => { const d = new Date(); return d.getFullYear() +
 export const uredFaze = (p, f) => f.nositelj || p.nositelj;
 export const dioUreda = (p, ured) => ({ ...p, faze: p.faze.filter((f) => uredFaze(p, f) === ured) });
 export const uUredu = (p, ured) => p.nositelj === ured || p.faze.some((f) => uredFaze(p, f) === ured);
+export const iznos = (n) => (+n || 0).toLocaleString('hr-HR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// Id nove ponude; ako je broj ranije ručno mijenjan, isti id ne smije pregaziti postojeću ponudu
+export const idPonude = (ponude, broj) => { const id = 'po-' + broj.replace('/', '-'); return (ponude || []).some((x) => x.id === id) ? id + '-' + uid() : id; };
