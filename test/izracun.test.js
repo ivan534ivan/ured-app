@@ -78,6 +78,7 @@ describe('brisanje nacrta ponude', () => {
   test('brisanje poslane ponude ne mijenja brojeve', () => expect(pomak([p(273, 'poslana'), p(274)], 0)).toEqual([]));
   test('nacrt koji je već postao projekt zadržava broj', () => expect(pomak([p(273), p(274, 'nacrt', { projektId: 'p' })], 0)).toEqual([]));
   test('godina ostaje uz svoju ponudu', () => expect(pomak([p(273), { id: 'n', broj: '274/2027', status: 'nacrt' }], 0)).toEqual(['274/2027>273/2027']));
+  test('brojevi ponuda izdanih prije aplikacije ne dodjeljuju se ponovno', () => expect(pomak([p(268), p(270), p(271)], 0)).toEqual([]));
   test('dvostruki broj se ne oslobađa', () => expect(pomak([p(273), { ...p(273), id: 'd' }, p(274)], 0)).toEqual([]));
 });
 

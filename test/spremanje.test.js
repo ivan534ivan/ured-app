@@ -72,3 +72,7 @@ test('kontrola otkriva promjenu iznosa, statusa, računa, ureda i nestali obrok'
   const izm = (fn) => { const x = k(p); fn(x, x.faze[0].obroci[0]); return usporediStanja(s, stanjeObroka([x])); };
   for (const fn of [(x, o) => (o.iznos = 100.01), (x, o) => (o.status = 'nije'), (x, o) => (o.racun = '7'), (x) => (x.nositelj = 'Studio Bokalab'), (x) => (x.faze = []), (x) => (x.obrisano = '2026')]) expect(izm(fn)).toMatchObject([{ fakturirano: true }]);
 });
+test('drukčiji redoslijed istih podataka iz baze nije promjena', () => {
+  const p = (d) => ({ broj: '1/2026', status: 'nacrt', faze: ['A', 'B'], stavke: [], dinamika: d }), a = [{ p: 75 }, { p: 25 }], b = [{ p: 100 }];
+  expect(usporedi('ponude', p({ B: b, A: a }), p({ A: a, B: b }))).toEqual([]);
+});

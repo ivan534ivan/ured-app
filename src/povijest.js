@@ -49,7 +49,7 @@ function ponuda(a, b, out) {
   for (const [id, s] of sa) if (!sb.has(id)) { if (+s.iznos) out.push({ opis: ime(s), staro: novac(s.iznos), novo: 'uklonjeno' }); } else if ((+s.iznos || 0) !== (+sb.get(id).iznos || 0)) dodaj(out, ime(s), s.iznos, sb.get(id).iznos, novac);
   for (const [id, s] of sb) if (!sa.has(id) && +s.iznos) out.push({ opis: ime(s), staro: '—', novo: novac(s.iznos) });
   if (a.nadzor || b.nadzor) for (const [k, l] of [['cijena', 'Mjesečni iznos'], ['mjeseci', 'Broj mjeseci'], ['prijava', 'Prijava gradilišta'], ['izvjesce', 'Završno izvješće nadzornog'], ['izvjesceGl', 'Završno izvješće glavnog nadzornog']]) dodaj(out, l, a.nadzor?.[k], b.nadzor?.[k], k === 'mjeseci' ? tekst : novac);
-  const din = (p) => Object.entries(p.dinamika || {}).filter(([o]) => o === 'INT' || (p.faze || []).includes(o)).map(([o, l]) => o + ' ' + l.map((r) => r.p).join('/')).join(', ');
+  const din = (p) => Object.entries(p.dinamika || {}).filter(([o]) => o === 'INT' || (p.faze || []).includes(o)).sort(([x], [y]) => x.localeCompare(y)).map(([o, l]) => o + ' ' + l.map((r) => r.p).join('/')).join(', ');
   dodaj(out, 'Dinamika plaćanja (%)', din(a), din(b));
 }
 

@@ -77,10 +77,12 @@ export const STATUS_PONUDE = { nacrt: 'Nacrt', poslana: 'Poslana', prihvacena: '
 export const zbrojFaze = (po, o) => (po.stavke || []).filter((s) => s.faza === o).reduce((a, s) => a + (+s.iznos || 0), 0);
 export const ukupnoPonude = (po) => (po.vrsta ? ukupnoDodatno(po) : (po.faze || []).reduce((a, o) => a + zbrojFaze(po, o), 0));
 
+// Ponude do ovog broja izdane su prije aplikacije (mapa ponuda), pa se njihovi brojevi ne dodjeljuju ponovno
+const ZADNJI_IZVAN = 269;
 export function novaPonuda(ponude, ured) {
   const god = new Date().getFullYear();
   const brojevi = ponude.map((p) => parseInt(p.broj)).filter((n) => n > 0);
-  const n = Math.max(269, ...brojevi) + 1;
+  const n = Math.max(ZADNJI_IZVAN, ...brojevi) + 1;
   const faze = ['A', 'B', 'C', 'D', 'E'];
   return {
     broj: n + '/' + god, datum: danas(), ured, status: 'nacrt', investitorId: '',
@@ -116,7 +118,7 @@ export function fazeIzPonude(d, pid) {
 const rbr = (po) => parseInt(po.broj) || 0;
 export function pomakniBrojeve(ponude, obrisana, projekti = []) {
   const n = rbr(obrisana);
-  if (obrisana.status !== 'nacrt' || !n || ponude.some((x) => x.id !== obrisana.id && rbr(x) === n)) return [];
+  if (obrisana.status !== 'nacrt' || n <= ZADNJI_IZVAN || ponude.some((x) => x.id !== obrisana.id && rbr(x) === n)) return [];
   const nacrti = ponude.filter((x) => x.id !== obrisana.id && x.status === 'nacrt' && rbr(x) > n && (x.vrsta ? !uProjektu(x, projekti.find((p) => p.id === x.projektId)) : !x.projektId)).sort((a, b) => rbr(a) - rbr(b));
   const slobodni = [n, ...nacrti.map(rbr)];
   return nacrti.map((po, i) => ({ po, broj: po.broj.replace(/\d+/, slobodni[i]) })).filter((x) => x.broj !== x.po.broj);
